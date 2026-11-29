@@ -302,7 +302,8 @@ class EntryPageTests(CronopiosPortalBase):
         token = MagicLinkToken.objects.create(user=self.client_user, workspace=self.workspace)
         response = Client().get(f"/portal/{token.token}/")
         self.assertContains(response, "Entrar al portal")
-        self.assertContains(response, "background: #0E7C5A")
+        self.assertContains(response, 'class="cr-btn fill w-full justify-center"')  # Estética Cronopios 2026
+        self.assertContains(response, "css/cronopios-2026.css")
 
 
 class PortalVideoTests(CronopiosPortalBase):

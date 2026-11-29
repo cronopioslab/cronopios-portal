@@ -7,22 +7,22 @@
     <!-- Welcome: Weebo, la asistente de Cronopios Lab -->
     <div class="mb-8 flex items-start gap-4">
         <img src="{% static 'img/cronopios-weebo.webp' %}" alt="Weebo" class="w-14 h-14 rounded-2xl flex-shrink-0">
-        <div class="rounded-2xl rounded-tl-sm border px-4 py-3 min-w-0" style="background: var(--surface-0); border-color: var(--border);">
-            <p class="text-[0.6875rem] font-bold tracking-widest uppercase" style="color: var(--primary);">Weebo · Cronopios Lab</p>
+        <div class="flex-1 rounded-2xl rounded-tl-sm border px-4 py-3 min-w-0" style="background: var(--surface-0); border-color: var(--border);">
+            <p class="cr-eyebrow">Weebo · Cronopios Lab</p>
             <h1 class="text-xl font-bold tracking-tight mt-0.5" style="color: var(--text-primary);">
                 Hola{% if request.user.name %} {{ request.user.name }}{% endif %}, soy Weebo.
             </h1>
-            <p class="text-[0.9375rem] mt-1" style="color: var(--text-secondary);">
+            <p class="cr-serif text-[1.1875rem] mt-1" style="color: var(--text-secondary);">
                 Aquí revisas las piezas de {{ workspace.name }}. Puedes aprobarlas o pedir cambios con un comentario: nada se publica sin tu visto bueno.
             </p>
         </div>
     </div>
 
     <!-- Summary cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+    <div class="cr-grid mb-8" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));">
         <!-- Pending approvals -->
         <a href="{% url 'client_portal:approval_queue' %}"
-           class="rounded-xl border p-5 transition-all hover:shadow-lg hover:-translate-y-0.5"
+           class="rounded-xl border p-5 transition-all"
            style="background: var(--surface-0); border-color: var(--border);">
             <div class="flex items-center justify-between mb-3">
                 <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background: var(--primary-soft);">
@@ -32,30 +32,30 @@
                 <span class="w-2.5 h-2.5 rounded-full animate-pulse" style="background: var(--primary);"></span>
                 {% endif %}
             </div>
-            <p class="text-2xl font-bold tracking-tight" style="color: var(--text-primary);">{{ pending_count }}</p>
-            <p class="text-[0.8125rem] mt-0.5" style="color: var(--text-secondary);">Piezas esperando tu revisión</p>
+            <p class="cr-num text-3xl" style="color: var(--text-primary);">{{ pending_count }}</p>
+            <p class="text-[0.8125rem] mt-1" style="color: var(--text-secondary);">Piezas esperando tu revisión</p>
         </a>
 
         <!-- Recently published -->
         <a href="{% url 'client_portal:published' %}"
-           class="rounded-xl border p-5 transition-all hover:shadow-lg hover:-translate-y-0.5"
+           class="rounded-xl border p-5 transition-all"
            style="background: var(--surface-0); border-color: var(--border);">
             <div class="w-10 h-10 rounded-lg flex items-center justify-center mb-3" style="background: var(--success-50);">
                 <svg class="w-5 h-5" style="color: var(--success-500);" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
             </div>
-            <p class="text-2xl font-bold tracking-tight" style="color: var(--text-primary);">{{ recent_published|length }}</p>
-            <p class="text-[0.8125rem] mt-0.5" style="color: var(--text-secondary);">Publicadas hace poco</p>
+            <p class="cr-num text-3xl" style="color: var(--text-primary);">{{ recent_published|length }}</p>
+            <p class="text-[0.8125rem] mt-1" style="color: var(--text-secondary);">Publicadas hace poco</p>
         </a>
 
         <!-- My actions -->
         <a href="{% url 'client_portal:activity' %}"
-           class="rounded-xl border p-5 transition-all hover:shadow-lg hover:-translate-y-0.5"
+           class="rounded-xl border p-5 transition-all"
            style="background: var(--surface-0); border-color: var(--border);">
             <div class="w-10 h-10 rounded-lg flex items-center justify-center mb-3" style="background: var(--info-50);">
                 <svg class="w-5 h-5" style="color: var(--info-500);" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z"/></svg>
             </div>
-            <p class="text-2xl font-bold tracking-tight" style="color: var(--text-primary);">{{ my_actions|length }}</p>
-            <p class="text-[0.8125rem] mt-0.5" style="color: var(--text-secondary);">Tus acciones recientes</p>
+            <p class="cr-num text-3xl" style="color: var(--text-primary);">{{ my_actions|length }}</p>
+            <p class="text-[0.8125rem] mt-1" style="color: var(--text-secondary);">Tus acciones recientes</p>
         </a>
     </div>
 
@@ -68,8 +68,7 @@
                 <p class="text-[0.8125rem] mt-0.5" style="color: var(--brand-700);">Nada se publica sin tu aprobación</p>
             </div>
             <a href="{% url 'client_portal:approval_queue' %}"
-               class="px-4 py-2 text-[0.8125rem] font-semibold rounded-full text-white transition-all hover:-translate-y-0.5"
-               style="background: var(--primary); box-shadow: var(--shadow-primary);">
+               class="cr-btn fill">
                 Revisar ahora
             </a>
         </div>

@@ -12,14 +12,14 @@
         <p class="text-[0.875rem] mt-0.5" style="color: var(--text-secondary);">Aprueba o pide cambios. Nada se publica sin tu aprobación.</p>
     </div>
 
-    <div id="portal-posts" class="max-w-[680px]">
+    <div id="portal-posts">
         {% if pending_posts %}
         <div class="mb-8">
             <div class="flex items-center gap-2 mb-3">
                 <h2 class="text-[0.75rem] font-bold uppercase tracking-wider" style="color: var(--text-tertiary);">Esperan tu aprobación</h2>
                 <span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[0.6875rem] font-bold">{{ pending_posts|length }}</span>
             </div>
-            <div class="space-y-4">
+            <div class="cr-grid">
                 {% for post in pending_posts %}{% include "client_portal/_client_card.html" %}{% endfor %}
             </div>
         </div>
@@ -28,7 +28,7 @@
         {% if decided_posts %}
         <div>
             <h2 class="text-[0.75rem] font-bold uppercase tracking-wider mb-3" style="color: var(--text-tertiary);">Aprobadas</h2>
-            <div class="space-y-4">
+            <div class="cr-grid">
                 {% for post in decided_posts %}{% include "client_portal/_client_card.html" %}{% endfor %}
             </div>
         </div>
