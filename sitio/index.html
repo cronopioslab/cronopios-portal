@@ -46,7 +46,8 @@ section.dk{background:#06111F;background-image:radial-gradient(ellipse 70% 50% a
 .story{min-height:360px}
 </style>
 
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;800&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;700&display=swap">
+<link rel="stylesheet" href="/fuentes.css">
+<link rel="stylesheet" href="/consentimiento.css">
 <style>
 /* Layout: intro a pantalla completa (el robot llega, enciende su pantalla, aparece el nombre y el robot "entra" a la página); luego portada con robot que sigue el cursor, marquesina, servicios, método con línea que se dibuja al bajar, nombre con texto que se enciende y contacto. */
 :root{
@@ -456,13 +457,14 @@ section.alt{background:#04140E;background-image:radial-gradient(ellipse 70% 60% 
 <div class="wmini" id="wmini"><button type="button" id="wminib" aria-label="Weebo: ir a contacto"><svg viewBox="200 170 600 650" id="wminisvg" aria-hidden="true"></svg></button><p id="wminit" aria-live="polite"></p></div>
 <footer>
   <div class="w">
-    <span class="mono">Cronopios Lab · Fotografías: Unsplash · <a href="/clientes" style="color:inherit">Portal de clientes</a></span>
+    <span class="mono">Cronopios Lab · Fotografías: Unsplash · <a href="/privacidad" style="color:inherit">Privacidad</a> · <a href="/clientes" style="color:inherit">Portal de clientes</a></span>
+    <button type="button" data-cr-cookies>Cookies</button>
     <button type="button" id="replay">Ver la intro otra vez</button>
   </div>
 </footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="/vendor/gsap.min.js"></script>
+<script src="/vendor/ScrollTrigger.min.js"></script>
 <script>
 (function(){
   var CREAM='#F5EFE6',SCR='#020A12',CY='#2BFF88',INK='#020A12',LN='#1D3A40',RIM='#CFE6EF';
@@ -767,5 +769,6 @@ section.alt{background:#04140E;background-image:radial-gradient(ellipse 70% 60% 
 })();
 </script>
 
+<script src="/consentimiento.js"></script>
 </body>
 </html>

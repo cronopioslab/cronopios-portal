@@ -1,0 +1,17 @@
+/* Aviso de cookies. Usa las variables de la web (--bg, --panel, --line-2, --cyan, --text, --dim, --mono, --display). */
+#cr-ck{position:fixed;left:0;right:0;bottom:0;z-index:99999;padding:12px;pointer-events:none}
+#cr-ck[hidden]{display:none}
+#cr-ck .cr-ck-in{pointer-events:auto;max-width:760px;margin:0 auto;background:var(--panel,#08131F);border:1px solid var(--line-2,#1D3A40);box-shadow:0 0 22px rgba(43,255,136,.18),0 24px 60px rgba(0,0,0,.55);padding:20px 22px;color:var(--text,#E6F0F8);font-family:var(--display,system-ui,sans-serif);font-size:15px;line-height:1.5;font-weight:300;max-height:calc(100vh - 24px);overflow:auto}
+#cr-ck h2{font-family:var(--mono,monospace);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan,#2BFF88);font-weight:700;margin:0 0 8px}
+#cr-ck p{margin:0 0 12px;color:var(--dim,#8DA5BA)}
+#cr-ck a{color:var(--text,#E6F0F8)}
+#cr-ck .cr-ck-cat{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line,#132235)}
+#cr-ck .cr-ck-cat input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:#2BFF88}
+#cr-ck .cr-ck-cat label{display:block;cursor:pointer}
+#cr-ck .cr-ck-cat b{display:block;font-weight:500;color:var(--text,#E6F0F8)}
+#cr-ck .cr-ck-cat span{display:block;color:var(--dim,#8DA5BA);font-size:14px}
+#cr-ck .cr-ck-bt{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#cr-ck button{font-family:var(--mono,monospace);font-size:12px;letter-spacing:.12em;text-transform:uppercase;font-weight:700;padding:11px 16px;border:1px solid var(--cyan,#2BFF88);color:var(--cyan,#2BFF88);background:transparent;cursor:pointer;border-radius:0}
+#cr-ck button:hover,#cr-ck button.fill{background:var(--cyan,#2BFF88);color:var(--bg,#030A14)}
+#cr-ck button:focus-visible,#cr-ck input:focus-visible{outline:2px solid var(--cyan,#2BFF88);outline-offset:2px}
+@media(max-width:520px){#cr-ck .cr-ck-in{padding:16px}#cr-ck button{flex:1 1 100%}}

@@ -1,0 +1,9 @@
+GSAP 3.12.5 (gsap.min.js) y su plugin ScrollTrigger 3.12.5 (ScrollTrigger.min.js)
+Copyright 2024, GreenSock. Todos los derechos reservados.
+Se usan bajo la «Standard "No Charge" GSAP License»: https://gsap.com/standard-license
+(el aviso de licencia original sigue al principio de cada archivo, sin modificar).
+
+Origen de los archivos: https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ (versión idéntica a la que
+usaba el sitio antes de alojarlos aquí).
+SHA-256 gsap.min.js          28033e449a31ebcc396e5be8b13b63152bf03094288fb5867034321927bce087
+SHA-256 ScrollTrigger.min.js ad33c2df9ada8a663c2147357828f980d0b7ca731ef33eb3c6e4f327c3b2cda5
