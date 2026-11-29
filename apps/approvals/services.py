@@ -79,6 +79,9 @@ def _notify_reviewers(workspace, actor, *, post, event_type, title, body):
     reviewers = WorkspaceMembership.objects.filter(workspace=workspace).select_related("user", "custom_role")
     for membership in reviewers:
         perms = membership.effective_permissions
+        # Cronopios: clients only ever see work in the portal, after internal review.
+        if membership.workspace_role == WorkspaceMembership.WorkspaceRole.CLIENT:
+            continue
         if perms.get("approve_posts", False) and membership.user != actor:
             notify(
                 user=membership.user,
@@ -180,15 +183,29 @@ def approve_post(target, user, workspace, comment=""):
         notify(
             user=post.author,
             event_type=EventType.POST_APPROVED,
-            title="Post approved",
-            body=f'Your post "{post.caption_snippet}" was approved by {user.display_name}.',
+            title=f"{workspace.name}: {user.display_name} aprobó una pieza",
+            body=f'{user.display_name} aprobó «{(post.title or post.caption_snippet)[:120]}».',
             data={
                 "post_id": str(post.id),
                 "workspace_id": str(workspace.id),
             },
         )
 
+    # Cronopios: approved pieces on a placeholder channel that names a person
+    # (e.g. the client's blog editor) are emailed to that person to publish.
+    if not advanced_to_client:
+        _queue_forwards(moved, user)
+
     return post
+
+
+def _queue_forwards(moved, approver):
+    from apps.client_portal.tasks import forward_approved_piece
+
+    for pp in moved:
+        account = pp.social_account
+        if pp.status == "approved" and account.is_validation_placeholder and "@" in (account.account_handle or ""):
+            forward_approved_piece(str(pp.id), str(approver.id))
 
 
 def request_changes(target, user, workspace, comment):
@@ -216,8 +233,8 @@ def request_changes(target, user, workspace, comment):
         notify(
             user=post.author,
             event_type=EventType.POST_CHANGES_REQUESTED,
-            title="Changes requested on your post",
-            body=f'{user.display_name} requested changes: "{comment[:100]}"',
+            title=f"{workspace.name}: {user.display_name} pidió cambios",
+            body=f'{user.display_name} pidió cambios en «{(post.title or post.caption_snippet)[:120]}»: "{comment[:1000]}"',
             data={
                 "post_id": str(post.id),
                 "workspace_id": str(workspace.id),
@@ -359,10 +376,20 @@ def resubmit_post(target, user, workspace):
 def bulk_approve(post_ids, user, workspace):
     """Approve all eligible PlatformPosts under each post (bundled per post)."""
     results = []
+    # Cronopios: a bulk approval from the team only clears the internal review.
+    # Approving a piece that already waits for the client (a double click, or a
+    # second pass over the list) would sign it off in the client's name and the
+    # client would never get the email.
+    from apps.members.models import WorkspaceMembership
+
+    is_client = WorkspaceMembership.objects.filter(
+        user=user, workspace=workspace, workspace_role=WorkspaceMembership.WorkspaceRole.CLIENT
+    ).exists()
+    statuses = ["pending_review", "pending_client"] if is_client else ["pending_review"]
     posts = Post.objects.filter(
         id__in=post_ids,
         workspace=workspace,
-        platform_posts__status__in=["pending_review", "pending_client"],
+        platform_posts__status__in=statuses,
     ).distinct()
 
     for post in posts:
@@ -416,14 +443,9 @@ def _notify_clients(post, workspace):
         workspace_role=WorkspaceMembership.WorkspaceRole.CLIENT,
     ).select_related("user")
 
+    # Cronopios: clients get one email with their portal link (batched, see
+    # apps.client_portal.tasks) instead of a notification with no way in.
+    from apps.client_portal.tasks import queue_client_review_email
+
     for membership in client_memberships:
-        notify(
-            user=membership.user,
-            event_type=EventType.CLIENT_APPROVAL_REQUESTED,
-            title="Posts ready for your review",
-            body=f"A post in {workspace.name} is waiting for your approval.",
-            data={
-                "post_id": str(post.id),
-                "workspace_id": str(workspace.id),
-            },
-        )
+        queue_client_review_email(workspace, membership.user)

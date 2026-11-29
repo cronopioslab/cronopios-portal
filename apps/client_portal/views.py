@@ -5,12 +5,14 @@ from collections import defaultdict
 from django.db.models import F, Prefetch
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.approvals import services as approval_services
 from apps.approvals.models import ApprovalAction, PostComment
 from apps.common.htmx import toast_response
 from apps.composer.models import Post
+from apps.client_portal.models import MagicLinkToken
 from apps.members.models import WorkspaceMembership
 
 from .decorators import portal_auth_required
@@ -30,7 +32,7 @@ def _portal_response(post_id, action, *, tone, title, body=""):
 def _portal_error(request, message):
     """Feedback for a failed portal action: an error toast for htmx, 400 otherwise."""
     if request.htmx:
-        return toast_response(tone="error", title="Couldn't complete that", body=message)
+        return toast_response(tone="error", title="No se pudo completar", body=message)
     return HttpResponse(message, status=400)
 
 
@@ -121,6 +123,11 @@ def portal_dashboard(request):
 def portal_approval_queue(request):
     """Posts pending client approval, plus already-approved/held (pre-publish) posts."""
     workspace = request.portal_workspace
+    # Cronopios: remember when the client last looked at the pieces, so the team
+    # can see it in Settings -> Client Portal.
+    MagicLinkToken.objects.filter(user=request.user, workspace=workspace, expires_at__gt=timezone.now()).update(
+        last_used_at=timezone.now()
+    )
 
     base = (
         Post.objects.for_workspace(workspace.id)
@@ -171,6 +178,8 @@ def portal_approval_queue(request):
         post.client_pending = "pending_client" in child_statuses
         post.client_on_hold = "on_hold" in child_statuses
         post.client_approved = "approved" in child_statuses
+        # Cronopios: blog pieces are articles written in Markdown; show them formatted.
+        post.is_blog_piece = any(pp.social_account.platform == "devto" for pp in post.platform_posts.all())
 
     return render(
         request,
@@ -200,7 +209,7 @@ def portal_approve(request, post_id):
 
     if request.htmx:
         return _portal_response(
-            post.id, "approved", tone="success", title="Approved", body="Thanks — scheduled to publish."
+            post.id, "approved", tone="success", title="Aprobada", body="Gracias. El equipo ya recibió el aviso."
         )
     return redirect("client_portal:approval_queue")
 
@@ -222,7 +231,7 @@ def portal_request_changes(request, post_id):
 
     if request.htmx:
         return _portal_response(
-            post.id, "changes_requested", tone="info", title="Feedback sent", body="The team will take a look."
+            post.id, "changes_requested", tone="info", title="Cambios enviados", body="El equipo ya recibió tu comentario."
         )
     return redirect("client_portal:approval_queue")
 
@@ -243,7 +252,7 @@ def portal_reject(request, post_id):
         return _portal_error(request, str(e))
 
     if request.htmx:
-        return _portal_response(post.id, "rejected", tone="error", title="Post rejected", body="The team was notified.")
+        return _portal_response(post.id, "rejected", tone="error", title="Pieza rechazada", body="El equipo ya recibió el aviso.")
     return redirect("client_portal:approval_queue")
 
 
@@ -267,8 +276,8 @@ def portal_request_hold(request, post_id):
             post.id,
             "on_hold",
             tone="warn",
-            title="Hold requested",
-            body="The team was notified. Nothing publishes while held.",
+            title="Pieza en pausa",
+            body="El equipo ya recibió el aviso. Nada se publica mientras esté en pausa.",
         )
     return redirect("client_portal:approval_queue")
 

@@ -1,7 +1,7 @@
 """Invitations cannot be sent in a loop.
 
-The Resend log behind this had ``cmo@aethercomics.art`` invited four times in
-thirteen seconds and ``realgarmentkonveksi@gmail.com`` twelve times in five
+The Resend log behind this had ``usuario1@example.org`` invited four times in
+thirteen seconds and ``usuario2@example.org`` twelve times in five
 minutes. Nothing in the resend path stopped either.
 """
 

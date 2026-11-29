@@ -78,7 +78,7 @@ def _google_callback(email, session=None):
 
 def _signup_href(response):
     content = response.content.decode()
-    marker = content.index(">Sign up</a>")
+    marker = content.index(">Crear cuenta</a>")
     start = content.rindex('href="', 0, marker) + len('href="')
     return content[start : content.index('"', start)]
 
@@ -106,17 +106,17 @@ class TestRedirectsWhenSignupNotAllowed:
     def test_new_google_user_redirects_and_creates_nobody(self, settings, custom_signup_url, google, mode):
         """The door the email form alone would leave open: auto-signup in the callback."""
         settings.SIGNUP_MODE = mode
-        response = _google_callback("new@gmail.com")
+        response = _google_callback("new@example.org")
 
         assert response.status_code == 302
         assert response.url == CUSTOM
-        assert not User.objects.filter(email="new@gmail.com").exists()
+        assert not User.objects.filter(email="new@example.org").exists()
 
     def test_existing_user_google_login_is_unaffected(self, settings, custom_signup_url, google, mode):
         settings.SIGNUP_MODE = mode
-        user = User.objects.create_user(email="existing@gmail.com", password="pw-for-tests-only")
+        user = User.objects.create_user(email="existing@example.org", password="pw-for-tests-only")
 
-        response = _google_callback("existing@gmail.com")
+        response = _google_callback("existing@example.org")
 
         assert response.status_code == 302
         assert response.url != CUSTOM
@@ -151,11 +151,11 @@ class TestInvitees:
 
     def test_invite_mode_invitee_google_signup(self, settings, custom_signup_url, google, invitation):
         settings.SIGNUP_MODE = "invite"
-        response = _google_callback("invitee@gmail.com", session={"pending_invite_token": invitation.token})
+        response = _google_callback("invitee@example.org", session={"pending_invite_token": invitation.token})
 
         assert response.status_code == 302
         assert response.url != CUSTOM
-        user = User.objects.get(email="invitee@gmail.com")
+        user = User.objects.get(email="invitee@example.org")
         assert OrgMembership.objects.filter(user=user, organization=invitation.organization).exists()
 
     def test_closed_mode_invitee_is_sent_to_custom_url(self, settings, client, custom_signup_url, invitation):
