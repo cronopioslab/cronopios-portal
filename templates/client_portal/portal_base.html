@@ -11,6 +11,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="{% static 'favicon/apple-touch-icon.png' %}">
     <link rel="manifest" href="{% static 'favicon/site.webmanifest' %}">
     <link rel="stylesheet" href="{% static 'css/dist/styles.css' %}">
+    <link rel="stylesheet" href="{% static 'css/cronopios-2026.css' %}">
     <style>
       /* Cronopios: colores de la marca en el portal de clientes */
       :root {
@@ -25,24 +26,24 @@
       }
       .cr-top { background: #06111F; border-color: #12324A; }
       /* Cronopios: blog articles (cronopios_markdown) */
-      .cr-md h2 { font-size: 1.125rem; font-weight: 600; margin: 1rem 0 .25rem; color: #1C1917; }
-      .cr-md h3 { font-size: 1rem; font-weight: 600; margin: 1rem 0 .25rem; color: #1C1917; }
-      .cr-md h4 { font-size: .9375rem; font-weight: 600; margin: .75rem 0 .25rem; color: #1C1917; }
+      .cr-md h2 { font-size: 1.125rem; font-weight: 600; margin: 1rem 0 .25rem; color: var(--cr-text); }
+      .cr-md h3 { font-size: 1rem; font-weight: 600; margin: 1rem 0 .25rem; color: var(--cr-text); }
+      .cr-md h4 { font-size: .9375rem; font-weight: 600; margin: .75rem 0 .25rem; color: var(--cr-text); }
       .cr-md p { margin: .5rem 0; }
       .cr-md ul { list-style: disc; padding-left: 1.25rem; margin: .5rem 0; }
       .cr-md ol { list-style: decimal; padding-left: 1.25rem; margin: .5rem 0; }
       .cr-md li { margin-bottom: .25rem; }
-      .cr-md a { text-decoration: underline; color: #0E7C5A; }
-      .cr-md hr { margin: 1rem 0; border-color: #E7E5E4; }
+      .cr-md a { text-decoration: underline; color: var(--cr-green); }
+      .cr-md hr { margin: 1rem 0; border-color: var(--cr-line); }
       .cr-md table { width: 100%; font-size: .875rem; border-collapse: collapse; margin: .75rem 0; display: block; overflow-x: auto; }
-      .cr-md th { text-align: left; font-weight: 600; padding: .5rem; border-bottom: 1px solid #E7E5E4; }
-      .cr-md td { vertical-align: top; padding: .5rem; border-bottom: 1px solid #F5F5F4; }
+      .cr-md th { text-align: left; font-weight: 600; padding: .5rem; border-bottom: 1px solid var(--cr-line); }
+      .cr-md td { vertical-align: top; padding: .5rem; border-bottom: 1px solid var(--cr-line); }
       .cr-top a.cr-nav { color: #B9CCDD; }
       .cr-top a.cr-nav:hover { color: #FFFFFF; }
     </style>
     {% block extra_head %}{% endblock %}
 </head>
-<body class="min-h-screen" style="background: var(--surface-1); font-family: var(--font-body); color: var(--text-primary);">
+<body class="cr26 min-h-screen" style="font-family: var(--font-body); color: var(--text-primary);">
     {% csrf_token %}
     <script nonce="{{ request.csp_nonce }}">
         document.body.addEventListener('htmx:configRequest', function(event) {
@@ -62,66 +63,23 @@
                     <img src="{% static 'img/cronopios-weebo.webp' %}" alt="Cronopios Lab" class="w-8 h-8 rounded-lg">
                     {% endif %}
                     <span class="leading-tight">
-                        <span class="block font-bold text-[0.9375rem] tracking-tight text-white">{{ workspace.name }}</span>
-                        <span class="block text-[0.6875rem] tracking-wide" style="color:#6EE7B7;">con Cronopios Lab</span>
+                        <span class="block cr-marca text-[0.9375rem]">{{ workspace.name }}</span>
+                        <span class="block cr-sub">con Cronopios Lab</span>
                     </span>
                 </div>
 
                 <!-- Right: Nav + logout -->
                 <div class="flex items-center gap-1">
-                    <nav class="hidden sm:flex items-center gap-0.5 mr-3">
-                        <a href="{% url 'client_portal:dashboard' %}"
-                           class="px-3 py-1.5 text-[0.8125rem] font-medium rounded-full transition-colors {% if request.resolver_match.url_name == 'dashboard' %}text-white{% else %}hover:bg-white/10{% endif %}"
-                           {% if request.resolver_match.url_name == 'dashboard' %}style="background: var(--primary); color: white;"{% else %}style="color: #B9CCDD;"{% endif %}>
-                            Inicio
-                        </a>
-                        <a href="{% url 'client_portal:approval_queue' %}"
-                           class="px-3 py-1.5 text-[0.8125rem] font-medium rounded-full transition-colors {% if request.resolver_match.url_name == 'approval_queue' %}text-white{% else %}hover:bg-white/10{% endif %}"
-                           {% if request.resolver_match.url_name == 'approval_queue' %}style="background: var(--primary); color: white;"{% else %}style="color: #B9CCDD;"{% endif %}>
-                            Para aprobar
-                        </a>
-                        <a href="{% url 'client_portal:published' %}"
-                           class="px-3 py-1.5 text-[0.8125rem] font-medium rounded-full transition-colors {% if request.resolver_match.url_name == 'published' %}text-white{% else %}hover:bg-white/10{% endif %}"
-                           {% if request.resolver_match.url_name == 'published' %}style="background: var(--primary); color: white;"{% else %}style="color: #B9CCDD;"{% endif %}>
-                            Publicadas
-                        </a>
-                        <a href="{% url 'client_portal:activity' %}"
-                           class="px-3 py-1.5 text-[0.8125rem] font-medium rounded-full transition-colors {% if request.resolver_match.url_name == 'activity' %}text-white{% else %}hover:bg-white/10{% endif %}"
-                           {% if request.resolver_match.url_name == 'activity' %}style="background: var(--primary); color: white;"{% else %}style="color: #B9CCDD;"{% endif %}>
-                            Actividad
-                        </a>
-                    </nav>
+                    <nav class="hidden sm:flex items-center gap-1 mr-3" aria-label="Portal">{% include "client_portal/_nav.html" %}</nav>
                     <a href="{% url 'accounts:logout' %}"
-                       class="px-3 py-1.5 text-[0.8125rem] font-medium rounded-full transition-colors hover:bg-white/10"
-                       style="color: #8DA5BA;">
+                       class="cr-nav" aria-label="Salir">
                         Salir
                     </a>
                 </div>
             </div>
 
             <!-- Mobile nav -->
-            <nav class="flex sm:hidden items-center gap-1 pb-2 -mx-1 overflow-x-auto">
-                <a href="{% url 'client_portal:dashboard' %}"
-                   class="px-3 py-1.5 text-[0.8125rem] font-medium rounded-full flex-shrink-0 transition-colors {% if request.resolver_match.url_name == 'dashboard' %}text-white{% else %}hover:bg-white/10{% endif %}"
-                   {% if request.resolver_match.url_name == 'dashboard' %}style="background: var(--primary);"{% else %}style="color: #B9CCDD;"{% endif %}>
-                    Inicio
-                </a>
-                <a href="{% url 'client_portal:approval_queue' %}"
-                   class="px-3 py-1.5 text-[0.8125rem] font-medium rounded-full flex-shrink-0 transition-colors {% if request.resolver_match.url_name == 'approval_queue' %}text-white{% else %}hover:bg-white/10{% endif %}"
-                   {% if request.resolver_match.url_name == 'approval_queue' %}style="background: var(--primary);"{% else %}style="color: #B9CCDD;"{% endif %}>
-                    Para aprobar
-                </a>
-                <a href="{% url 'client_portal:published' %}"
-                   class="px-3 py-1.5 text-[0.8125rem] font-medium rounded-full flex-shrink-0 transition-colors {% if request.resolver_match.url_name == 'published' %}text-white{% else %}hover:bg-white/10{% endif %}"
-                   {% if request.resolver_match.url_name == 'published' %}style="background: var(--primary);"{% else %}style="color: #B9CCDD;"{% endif %}>
-                    Publicadas
-                </a>
-                <a href="{% url 'client_portal:activity' %}"
-                   class="px-3 py-1.5 text-[0.8125rem] font-medium rounded-full flex-shrink-0 transition-colors {% if request.resolver_match.url_name == 'activity' %}text-white{% else %}hover:bg-white/10{% endif %}"
-                   {% if request.resolver_match.url_name == 'activity' %}style="background: var(--primary);"{% else %}style="color: #B9CCDD;"{% endif %}>
-                    Actividad
-                </a>
-            </nav>
+            <nav class="flex sm:hidden items-center gap-1 pb-2 -mx-1 overflow-x-auto" aria-label="Portal">{% include "client_portal/_nav.html" %}</nav>
         </div>
     </header>
 

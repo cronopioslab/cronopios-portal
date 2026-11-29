@@ -1,0 +1,9 @@
+{# Enlaces del portal: texto + forma (borde y resplandor) en la activa, no solo color #}
+{% with u=request.resolver_match.url_name %}
+<a href="{% url 'client_portal:dashboard' %}" class="cr-nav" {% if u == 'dashboard' %}aria-current="page"{% endif %}>Inicio</a>
+<a href="{% url 'client_portal:approval_queue' %}" class="cr-nav" {% if u == 'approval_queue' %}aria-current="page"{% endif %}>Para aprobar</a>
+<a href="{% url 'client_portal:published' %}" class="cr-nav" {% if u == 'published' %}aria-current="page"{% endif %}>Publicadas</a>
+<a href="{% url 'client_portal:activity' %}" class="cr-nav" {% if u == 'activity' %}aria-current="page"{% endif %}>Actividad</a>
+{% if portal_tiene_reportes %}<a href="{% url 'client_portal:reports' %}" class="cr-nav" {% if u == 'reports' %}aria-current="page"{% endif %}>Reportes</a>{% endif %}
+{% if portal_tiene_metricas %}<a href="{% url 'client_portal:metrics' %}" class="cr-nav" {% if u == 'metrics' %}aria-current="page"{% endif %}>Métricas</a>{% endif %}
+{% endwith %}

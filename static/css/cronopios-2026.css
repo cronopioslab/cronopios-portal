@@ -1,0 +1,110 @@
+/* Contraste: #8DA5BA (7:1) para todo lo que hay que leer; #58728A (3,5–4:1 sobre los paneles) solo en detalles decorativos.
+   Estética Cronopios 2026 — mismas variables que sitio/index.html (la web de Cronopios).
+   Fuentes incluidas en /static/fonts (licencia OFL): no depende de ningún servicio externo.
+   Se aplica al portal del cliente (body.cr26) y al tablero «Métricas» (.bbd). */
+
+@font-face { font-family:'Outfit'; font-weight:300; font-style:normal; font-display:swap; src:url('../fonts/outfit-latin-300-normal.woff2') format('woff2'); }
+@font-face { font-family:'Outfit'; font-weight:500; font-style:normal; font-display:swap; src:url('../fonts/outfit-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family:'Outfit'; font-weight:800; font-style:normal; font-display:swap; src:url('../fonts/outfit-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family:'JetBrains Mono'; font-weight:400; font-style:normal; font-display:swap; src:url('../fonts/jetbrains-mono-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family:'JetBrains Mono'; font-weight:700; font-style:normal; font-display:swap; src:url('../fonts/jetbrains-mono-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family:'Instrument Serif'; font-weight:400; font-style:normal; font-display:swap; src:url('../fonts/instrument-serif-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family:'Instrument Serif'; font-weight:400; font-style:italic; font-display:swap; src:url('../fonts/instrument-serif-latin-400-italic.woff2') format('woff2'); }
+
+:root {
+  --cr-bg:#030A14; --cr-panel:#08131F; --cr-panel-2:#0A1A2B; --cr-screen:#020A12;
+  --cr-line:#132235; --cr-line-2:#1D3A40;
+  --cr-green:#2BFF88; --cr-green-soft:rgba(43,255,136,.10); --cr-glow:0 0 22px rgba(43,255,136,.22);
+  --cr-text:#E6F0F8; --cr-dim:#8DA5BA; --cr-faint:#58728A;
+  --cr-rojo:#FF5C6C; --cr-amarillo:#FFC53D; --cr-verde:#2BFF88; --cr-gris:#8DA5BA;
+  --cr-display:'Outfit','Poppins',system-ui,sans-serif;
+  --cr-mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+  --cr-serif:'Instrument Serif',Georgia,serif;
+}
+
+/* ---------- Portal del cliente: las variables del programa pasan a la paleta oscura ---------- */
+body.cr26 {
+  --surface-0:var(--cr-panel); --surface-1:var(--cr-bg); --surface-2:var(--cr-panel-2);
+  --border:var(--cr-line); --text-primary:var(--cr-text); --text-secondary:var(--cr-dim);
+  --text-tertiary:var(--cr-dim); --text-ghost:var(--cr-faint); --neutral-300:var(--cr-line-2);
+  --primary:var(--cr-green); --primary-soft:var(--cr-green-soft); --primary-muted:var(--cr-line-2);
+  --brand-primary:var(--cr-green); --brand-50:var(--cr-green-soft); --brand-700:var(--cr-dim); --brand-800:var(--cr-text);
+  --success-50:rgba(43,255,136,.12); --success-500:var(--cr-green);
+  --warning-50:rgba(255,197,61,.12); --warning-500:var(--cr-amarillo);
+  --error-50:rgba(255,92,108,.12); --error-500:var(--cr-rojo);
+  --info-50:rgba(141,165,186,.14); --info-500:var(--cr-dim);
+  --shadow-lg:0 24px 60px rgba(0,0,0,.55); --shadow-primary:var(--cr-glow);
+  --font-body:var(--cr-display); --font-display:var(--cr-display);
+  background:var(--cr-bg) !important; color:var(--cr-text); color-scheme:dark;
+  font-family:var(--cr-display); -webkit-font-smoothing:antialiased;
+}
+body.cr26 .max-w-5xl { max-width:1100px; }
+body.cr26 ::selection { background:var(--cr-green); color:var(--cr-bg); }
+body.cr26 a:focus-visible, body.cr26 button:focus-visible, body.cr26 textarea:focus-visible { outline:2px solid var(--cr-green); outline-offset:2px; }
+
+/* Titulares: Outfit 800 en mayúsculas; datos en JetBrains Mono; Instrument Serif solo como acento */
+body.cr26 h1 { font-family:var(--cr-display); font-weight:800; text-transform:uppercase; letter-spacing:-.01em; line-height:1.1; }
+.cr-eyebrow { font-family:var(--cr-mono); font-size:.6875rem; letter-spacing:.16em; text-transform:uppercase; color:var(--cr-green); font-weight:700; }
+.cr-num { font-family:var(--cr-mono); font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+.cr-serif { font-family:var(--cr-serif); font-style:italic; font-weight:400; }
+
+/* Los tonos claros fijos de Tailwind que usan las tarjetas, llevados a la paleta */
+body.cr26 .bg-white { background:var(--cr-panel); }
+body.cr26 .bg-stone-50, body.cr26 .bg-stone-100 { background:var(--cr-panel-2); }
+body.cr26 .border-stone-100, body.cr26 .border-stone-200 { border-color:var(--cr-line); }
+body.cr26 .text-stone-900, body.cr26 .text-stone-800 { color:var(--cr-text); }
+body.cr26 .text-stone-700, body.cr26 .text-stone-600 { color:#B9CCDD; }
+body.cr26 .text-stone-500 { color:var(--cr-dim); }
+body.cr26 .text-stone-400 { color:var(--cr-dim); }
+body.cr26 .text-stone-300 { color:var(--cr-faint); }
+body.cr26 .bg-orange-100 { background:var(--cr-green-soft); border:1px solid var(--cr-line-2); }
+body.cr26 .text-orange-700 { color:var(--cr-green); font-family:var(--cr-mono); }
+body.cr26 .hover\:bg-stone-100:hover { background:var(--cr-panel-2); }
+body.cr26 .hover\:text-stone-600:hover { color:var(--cr-text); }
+body.cr26 .hover\:bg-white\/10:hover { background:rgba(43,255,136,.08); }
+body.cr26 .focus\:ring-orange-200:focus { --tw-ring-color:rgba(43,255,136,.35); }
+body.cr26 textarea { background:var(--cr-screen); color:var(--cr-text); border-color:var(--cr-line-2); }
+body.cr26 textarea::placeholder { color:var(--cr-dim); opacity:.8; }
+/* texto sobre el verde de la marca: oscuro (el blanco no se lee sobre #2BFF88) */
+body.cr26 [style*="var(--primary)"].text-white { color:var(--cr-bg); }
+body.cr26 .text-white[style*="var(--primary)"] { color:var(--cr-bg); }
+
+/* Tarjetas: panel, borde fino, resplandor verde suave al pasar */
+body.cr26 .rounded-xl.border, body.cr26 .rounded-2xl.border { border-color:var(--cr-line); border-radius:6px; transition:border-color .25s, box-shadow .25s, transform .25s; }
+body.cr26 a.rounded-xl.border:hover, body.cr26 .rounded-2xl.border:hover { border-color:var(--cr-line-2); box-shadow:var(--cr-glow); }
+body.cr26 .hover\:shadow-lg:hover, body.cr26 .hover\:shadow-md:hover { box-shadow:var(--cr-glow); }
+
+/* Barra superior */
+body.cr26 .cr-top { background:rgba(3,10,20,.92); border-color:var(--cr-line); backdrop-filter:blur(10px); }
+body.cr26 .cr-top .cr-marca { font-family:var(--cr-display); font-weight:800; text-transform:uppercase; letter-spacing:.02em; color:var(--cr-text); }
+body.cr26 .cr-top .cr-sub { font-family:var(--cr-mono); font-size:.625rem; letter-spacing:.14em; text-transform:uppercase; color:var(--cr-green); }
+body.cr26 a.cr-nav { font-family:var(--cr-mono); font-size:.6875rem; letter-spacing:.12em; text-transform:uppercase; color:var(--cr-dim); border:1px solid transparent; border-radius:2px; padding:.4rem .7rem; font-weight:700; text-decoration:none; white-space:nowrap; flex-shrink:0; }
+body.cr26 a.cr-nav:hover { color:var(--cr-text); background:rgba(43,255,136,.06); }
+body.cr26 a.cr-nav[aria-current="page"] { color:var(--cr-green); border-color:var(--cr-green); box-shadow:var(--cr-glow); background:rgba(43,255,136,.06); }
+
+/* Botones, como .btn de la web */
+.cr-btn { display:inline-flex; align-items:center; gap:.4rem; font-family:var(--cr-mono); font-size:.75rem; letter-spacing:.12em; text-transform:uppercase; font-weight:700; padding:.7rem 1.1rem; border:1px solid var(--cr-green); color:var(--cr-green); background:transparent; cursor:pointer; text-decoration:none; transition:background .2s,color .2s,box-shadow .2s; border-radius:2px; }
+.cr-btn:hover, .cr-btn.fill { background:var(--cr-green); color:var(--cr-bg); box-shadow:var(--cr-glow); }
+.cr-btn.fill:hover { background:#6dffa9; }
+.cr-btn.cambios { border-color:var(--cr-amarillo); color:var(--cr-amarillo); } .cr-btn.cambios:hover, .cr-btn.cambios.fill { background:var(--cr-amarillo); color:var(--cr-bg); box-shadow:none; }
+.cr-btn.rechazo { border-color:var(--cr-rojo); color:var(--cr-rojo); } .cr-btn.rechazo:hover, .cr-btn.rechazo.fill { background:var(--cr-rojo); color:var(--cr-bg); box-shadow:none; }
+.cr-btn.pausa { border-color:var(--cr-dim); color:var(--cr-dim); } .cr-btn.pausa:hover, .cr-btn.pausa.fill { background:var(--cr-dim); color:var(--cr-bg); box-shadow:none; }
+.cr-btn.suave { border-color:var(--cr-line-2); color:var(--cr-dim); } .cr-btn.suave:hover { background:var(--cr-panel-2); color:var(--cr-text); box-shadow:none; }
+.cr-btn:disabled { opacity:.45; cursor:not-allowed; }
+
+/* Rejilla de tarjetas en escritorio; una columna en celular */
+.cr-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:16px; align-items:start; }
+
+/* Pantallas sueltas (enlace de acceso y enlace vencido) */
+body.cr26-solo { background:var(--cr-bg) !important; }
+
+/* ---------- Semáforo: se distingue por FORMA y TEXTO, no solo por color ----------
+   rojo = triángulo ▲ · amarillo = rombo ◆ · verde = círculo ● · gris = círculo vacío ○ */
+.sem-forma { display:inline-block; width:10px; height:10px; flex:none; background:currentColor; }
+.sem-forma.rojo { clip-path:polygon(50% 0,100% 100%,0 100%); }
+.sem-forma.amarillo { clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); }
+.sem-forma.verde { border-radius:50%; }
+.sem-forma.gris { border-radius:50%; background:transparent; box-shadow:inset 0 0 0 2px currentColor; }
+
+/* Estado de una pieza: forma + texto */
+.cr-estado { display:inline-flex; align-items:center; gap:.45rem; font-family:var(--cr-mono); font-size:.6875rem; letter-spacing:.06em; font-weight:700; color:var(--cr-text); padding:.2rem .6rem; border:1px solid var(--cr-line-2); border-radius:2px; background:var(--cr-panel-2); }

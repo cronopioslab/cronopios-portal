@@ -1,0 +1,16 @@
+{# Una tarjeta KPI: valor, variación, mini gráfico y (interno / semáforo completo) semáforo con su razón en una línea. #}
+<article class="bbd-card">
+  <div class="bbd-kpi-top">
+    <div class="bbd-kpi-l">{{ k.etiqueta }}</div>
+    {% if panel.muestra_color %}<span class="bbd-sem {{ k.color }}"><i class="sem-forma {{ k.color }}"></i>{{ k.color|capfirst }}</span>{% endif %}
+  </div>
+  {% if k.estado == "ok" %}
+    <div class="bbd-kpi-v">{{ k.valor_texto }}</div>
+    <div style="margin-top:6px;"><span class="bbd-delta {{ k.sentido }}">{{ k.flecha }} {% if k.cambio_texto %}{{ k.cambio_texto }}{% else %}—{% endif %}</span></div>
+    {% if k.trazo %}<svg class="bbd-spark" viewBox="0 0 100 30" preserveAspectRatio="none" role="img" aria-label="Tendencia de {{ k.etiqueta }}"><path d="{{ k.trazo }}"></path></svg>{% endif %}
+  {% else %}
+    <div class="bbd-kpi-v vacio">{% if k.estado == "reuniendo" %}Estamos reuniendo datos{% else %}Sin datos todavía{% endif %}</div>
+  {% endif %}
+  <div class="bbd-kpi-t">{{ k.tendencia }}</div>
+  {% if panel.muestra_color %}<div class="bbd-razon" title="{{ k.razon }}">{{ k.razon }}</div>{% endif %}
+</article>

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Métricas · {{ workspace.name }}{% endblock %}
+
+{% block content %}
+<div style="width:100%; max-width:1100px; margin:0 auto; padding:20px 16px;">
+  <div style="text-align:right; margin-bottom:8px;"><a href="{% url 'indicadores:metricas_agencia' %}" style="font-size:.8125rem;">Todos los clientes →</a></div>
+  {% include "indicadores/_panel.html" %}
+</div>
+{% endblock %}
