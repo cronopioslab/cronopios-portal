@@ -1,0 +1,2 @@
+{# Tema claro (por defecto) u oscuro: se lee la elección guardada ANTES de pintar, para que la página no parpadee. #}
+<script nonce="{{ request.csp_nonce }}">(function(){try{var t=localStorage.getItem('cr-tema');if(t==='oscuro'||t==='claro')document.documentElement.setAttribute('data-tema',t);}catch(e){}})();</script>

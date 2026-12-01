@@ -17,9 +17,29 @@
   --cr-green:#2BFF88; --cr-green-soft:rgba(43,255,136,.10); --cr-glow:0 0 22px rgba(43,255,136,.22);
   --cr-text:#E6F0F8; --cr-dim:#8DA5BA; --cr-faint:#58728A;
   --cr-rojo:#FF5C6C; --cr-amarillo:#FFC53D; --cr-verde:#2BFF88; --cr-gris:#8DA5BA;
+  /* variables que cambian con el tema (los valores de abajo son los del tema oscuro) */
+  --cr-scheme:dark; --cr-text-2:#B9CCDD; --cr-top-bg:rgba(3,10,20,.92); --cr-fill-hover:#6dffa9;
+  --cr-canal-1:#2BFF88; --cr-canal-2:#1FBF66; --cr-canal-3:#E6F0F8; --cr-canal-4:#8DA5BA; --cr-canal-5:#14804A; --cr-canal-6:#58728A;
+  --cr-bar-1:#14B866; --cr-bar-2:#2BFF88; --cr-bar-glow:rgba(43,255,136,.25); --cr-spark-glow:rgba(43,255,136,.55); --cr-track:rgba(255,255,255,.07);
   --cr-display:'Outfit','Poppins',system-ui,sans-serif;
   --cr-mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
   --cr-serif:'Instrument Serif',Georgia,serif;
+}
+
+/* ---------- Tema claro (el de por defecto): blanco opaco, sin tono crema ----------
+   La elección se guarda en el navegador (clave «cr-tema») y la pone <html data-tema="claro|oscuro">.
+   Los colores de marca pasan al verde profundo del portal, que sí se lee sobre blanco. */
+html[data-tema="claro"] {
+  --cr-scheme:light;
+  --cr-bg:#F4F4F1; --cr-panel:#FBFBF9; --cr-panel-2:#EEEEEA; --cr-screen:#FFFFFF;
+  --cr-line:#DEDED8; --cr-line-2:#C8C8C1;
+  --cr-green:#0C7655; --cr-green-soft:rgba(12,118,85,.09); --cr-glow:0 1px 3px rgba(28,25,23,.10);
+  --cr-text:#1C1917; --cr-dim:#57534E; --cr-faint:#6F6A63; --cr-text-2:#3D3935;
+  --cr-rojo:#C62833; --cr-amarillo:#8F5B00; --cr-verde:#0C7655; --cr-gris:#57534E;
+  --cr-top-bg:rgba(251,251,249,.94); --cr-fill-hover:#095A41;
+  --cr-canal-1:#0C7655; --cr-canal-2:#2E9A70; --cr-canal-3:#3D3935; --cr-canal-4:#7A8F9F; --cr-canal-5:#095A41; --cr-canal-6:#8C867F;
+  --cr-bar-1:#0C7655; --cr-bar-2:#2BA37A; --cr-bar-glow:transparent; --cr-spark-glow:transparent; --cr-track:rgba(28,25,23,.08);
+  --shadow-lg:0 12px 36px rgba(28,25,23,.12);
 }
 
 /* ---------- Portal del cliente: las variables del programa pasan a la paleta oscura ---------- */
@@ -29,13 +49,13 @@ body.cr26 {
   --text-tertiary:var(--cr-dim); --text-ghost:var(--cr-faint); --neutral-300:var(--cr-line-2);
   --primary:var(--cr-green); --primary-soft:var(--cr-green-soft); --primary-muted:var(--cr-line-2);
   --brand-primary:var(--cr-green); --brand-50:var(--cr-green-soft); --brand-700:var(--cr-dim); --brand-800:var(--cr-text);
-  --success-50:rgba(43,255,136,.12); --success-500:var(--cr-green);
-  --warning-50:rgba(255,197,61,.12); --warning-500:var(--cr-amarillo);
-  --error-50:rgba(255,92,108,.12); --error-500:var(--cr-rojo);
-  --info-50:rgba(141,165,186,.14); --info-500:var(--cr-dim);
+  --success-50:color-mix(in srgb,var(--cr-green) 12%,transparent); --success-500:var(--cr-green);
+  --warning-50:color-mix(in srgb,var(--cr-amarillo) 12%,transparent); --warning-500:var(--cr-amarillo);
+  --error-50:color-mix(in srgb,var(--cr-rojo) 12%,transparent); --error-500:var(--cr-rojo);
+  --info-50:color-mix(in srgb,var(--cr-dim) 14%,transparent); --info-500:var(--cr-dim);
   --shadow-lg:0 24px 60px rgba(0,0,0,.55); --shadow-primary:var(--cr-glow);
   --font-body:var(--cr-display); --font-display:var(--cr-display);
-  background:var(--cr-bg) !important; color:var(--cr-text); color-scheme:dark;
+  background:var(--cr-bg) !important; color:var(--cr-text); color-scheme:var(--cr-scheme);
   font-family:var(--cr-display); -webkit-font-smoothing:antialiased;
 }
 body.cr26 .max-w-5xl { max-width:1100px; }
@@ -53,7 +73,7 @@ body.cr26 .bg-white { background:var(--cr-panel); }
 body.cr26 .bg-stone-50, body.cr26 .bg-stone-100 { background:var(--cr-panel-2); }
 body.cr26 .border-stone-100, body.cr26 .border-stone-200 { border-color:var(--cr-line); }
 body.cr26 .text-stone-900, body.cr26 .text-stone-800 { color:var(--cr-text); }
-body.cr26 .text-stone-700, body.cr26 .text-stone-600 { color:#B9CCDD; }
+body.cr26 .text-stone-700, body.cr26 .text-stone-600 { color:var(--cr-text-2); }
 body.cr26 .text-stone-500 { color:var(--cr-dim); }
 body.cr26 .text-stone-400 { color:var(--cr-dim); }
 body.cr26 .text-stone-300 { color:var(--cr-faint); }
@@ -61,7 +81,7 @@ body.cr26 .bg-orange-100 { background:var(--cr-green-soft); border:1px solid var
 body.cr26 .text-orange-700 { color:var(--cr-green); font-family:var(--cr-mono); }
 body.cr26 .hover\:bg-stone-100:hover { background:var(--cr-panel-2); }
 body.cr26 .hover\:text-stone-600:hover { color:var(--cr-text); }
-body.cr26 .hover\:bg-white\/10:hover { background:rgba(43,255,136,.08); }
+body.cr26 .hover\:bg-white\/10:hover { background:color-mix(in srgb,var(--cr-green) 8%,transparent); }
 body.cr26 .focus\:ring-orange-200:focus { --tw-ring-color:rgba(43,255,136,.35); }
 body.cr26 textarea { background:var(--cr-screen); color:var(--cr-text); border-color:var(--cr-line-2); }
 body.cr26 textarea::placeholder { color:var(--cr-dim); opacity:.8; }
@@ -75,17 +95,17 @@ body.cr26 a.rounded-xl.border:hover, body.cr26 .rounded-2xl.border:hover { borde
 body.cr26 .hover\:shadow-lg:hover, body.cr26 .hover\:shadow-md:hover { box-shadow:var(--cr-glow); }
 
 /* Barra superior */
-body.cr26 .cr-top { background:rgba(3,10,20,.92); border-color:var(--cr-line); backdrop-filter:blur(10px); }
+body.cr26 .cr-top { background:var(--cr-top-bg); border-color:var(--cr-line); backdrop-filter:blur(10px); }
 body.cr26 .cr-top .cr-marca { font-family:var(--cr-display); font-weight:800; text-transform:uppercase; letter-spacing:.02em; color:var(--cr-text); }
 body.cr26 .cr-top .cr-sub { font-family:var(--cr-mono); font-size:.625rem; letter-spacing:.14em; text-transform:uppercase; color:var(--cr-green); }
 body.cr26 a.cr-nav { font-family:var(--cr-mono); font-size:.6875rem; letter-spacing:.12em; text-transform:uppercase; color:var(--cr-dim); border:1px solid transparent; border-radius:2px; padding:.4rem .7rem; font-weight:700; text-decoration:none; white-space:nowrap; flex-shrink:0; }
-body.cr26 a.cr-nav:hover { color:var(--cr-text); background:rgba(43,255,136,.06); }
-body.cr26 a.cr-nav[aria-current="page"] { color:var(--cr-green); border-color:var(--cr-green); box-shadow:var(--cr-glow); background:rgba(43,255,136,.06); }
+body.cr26 a.cr-nav:hover { color:var(--cr-text); background:color-mix(in srgb,var(--cr-green) 6%,transparent); }
+body.cr26 a.cr-nav[aria-current="page"] { color:var(--cr-green); border-color:var(--cr-green); box-shadow:var(--cr-glow); background:color-mix(in srgb,var(--cr-green) 6%,transparent); }
 
 /* Botones, como .btn de la web */
 .cr-btn { display:inline-flex; align-items:center; gap:.4rem; font-family:var(--cr-mono); font-size:.75rem; letter-spacing:.12em; text-transform:uppercase; font-weight:700; padding:.7rem 1.1rem; border:1px solid var(--cr-green); color:var(--cr-green); background:transparent; cursor:pointer; text-decoration:none; transition:background .2s,color .2s,box-shadow .2s; border-radius:2px; }
 .cr-btn:hover, .cr-btn.fill { background:var(--cr-green); color:var(--cr-bg); box-shadow:var(--cr-glow); }
-.cr-btn.fill:hover { background:#6dffa9; }
+.cr-btn.fill:hover { background:var(--cr-fill-hover); }
 .cr-btn.cambios { border-color:var(--cr-amarillo); color:var(--cr-amarillo); } .cr-btn.cambios:hover, .cr-btn.cambios.fill { background:var(--cr-amarillo); color:var(--cr-bg); box-shadow:none; }
 .cr-btn.rechazo { border-color:var(--cr-rojo); color:var(--cr-rojo); } .cr-btn.rechazo:hover, .cr-btn.rechazo.fill { background:var(--cr-rojo); color:var(--cr-bg); box-shadow:none; }
 .cr-btn.pausa { border-color:var(--cr-dim); color:var(--cr-dim); } .cr-btn.pausa:hover, .cr-btn.pausa.fill { background:var(--cr-dim); color:var(--cr-bg); box-shadow:none; }
@@ -105,6 +125,12 @@ body.cr26-solo { background:var(--cr-bg) !important; }
 .sem-forma.amarillo { clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%); }
 .sem-forma.verde { border-radius:50%; }
 .sem-forma.gris { border-radius:50%; background:transparent; box-shadow:inset 0 0 0 2px currentColor; }
+
+/* Botón luna/sol del tema: junto a «Salir». Luna en tema claro (pasa a oscuro), sol en tema oscuro. */
+.cr-tema { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; flex-shrink:0; background:transparent; border:1px solid transparent; border-radius:2px; color:var(--cr-dim); cursor:pointer; }
+.cr-tema:hover { color:var(--cr-text); background:color-mix(in srgb,var(--cr-green) 6%,transparent); }
+.cr-tema svg { width:18px; height:18px; }
+html[data-tema="claro"] .cr-ico-sol, html[data-tema="oscuro"] .cr-ico-luna { display:none; }
 
 /* Estado de una pieza: forma + texto */
 .cr-estado { display:inline-flex; align-items:center; gap:.45rem; font-family:var(--cr-mono); font-size:.6875rem; letter-spacing:.06em; font-weight:700; color:var(--cr-text); padding:.2rem .6rem; border:1px solid var(--cr-line-2); border-radius:2px; background:var(--cr-panel-2); }

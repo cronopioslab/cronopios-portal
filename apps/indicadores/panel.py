@@ -48,7 +48,8 @@ KPIS = [
 ]
 
 # Verdes de la marca y neutros de la web: sin azules ni violetas. Cada canal también va con su nombre y su %.
-PALETA_CANALES = ["#2BFF88", "#1FBF66", "#E6F0F8", "#8DA5BA", "#14804A", "#58728A"]
+# Variables de CSS (static/css/cronopios-2026.css): cada tema define sus seis tonos, para que las barras se vean en claro y en oscuro.
+PALETA_CANALES = [f"var(--cr-canal-{n})" for n in range(1, 7)]
 
 
 def periodo_valido(texto) -> int:
