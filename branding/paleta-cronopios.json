@@ -1,0 +1,416 @@
+{
+ "nombre": "Paleta Cronopios",
+ "version": "2026-12",
+ "modos": {
+  "oscuro": "original, por defecto",
+  "claro": "opción"
+ },
+ "familias": {
+  "violeta": [
+   {
+    "nombre": "violeta-900",
+    "hex": "#281446",
+    "origen": "origen: degradado de las piezas"
+   },
+   {
+    "nombre": "violeta-800",
+    "hex": "#3B2F5A",
+    "origen": "muestra: bienvenida"
+   },
+   {
+    "nombre": "violeta-700",
+    "hex": "#523D75",
+    "origen": "muestra: bienvenida"
+   },
+   {
+    "nombre": "violeta-600",
+    "hex": "#684C90",
+    "origen": "muestra: bienvenida"
+   },
+   {
+    "nombre": "violeta-500",
+    "hex": "#8F6EBD",
+    "origen": "muestra: tarjeta"
+   },
+   {
+    "nombre": "violeta-400",
+    "hex": "#A383D0",
+    "origen": "muestra: tarjeta"
+   },
+   {
+    "nombre": "violeta-300",
+    "hex": "#C8A0FF",
+    "origen": "origen: luz de las piezas"
+   }
+  ],
+  "azul": [
+   {
+    "nombre": "azul-noche",
+    "hex": "#0C212C",
+    "origen": "muestra: banner"
+   },
+   {
+    "nombre": "azul-900",
+    "hex": "#0A1E3C",
+    "origen": "origen: degradado de las piezas"
+   },
+   {
+    "nombre": "azul-700",
+    "hex": "#39698B",
+    "origen": "muestra: tarjeta"
+   },
+   {
+    "nombre": "azul-500",
+    "hex": "#5C9FC5",
+    "origen": "muestra: tarjeta"
+   },
+   {
+    "nombre": "azul-300",
+    "hex": "#7DD3FC",
+    "origen": "origen: luz de las piezas"
+   }
+  ],
+  "verde": [
+   {
+    "nombre": "verde-900",
+    "hex": "#063C30",
+    "origen": "origen: degradado de las piezas"
+   },
+   {
+    "nombre": "verde-800",
+    "hex": "#0E582F",
+    "origen": "muestra: tarjeta"
+   },
+   {
+    "nombre": "verde-700",
+    "hex": "#13824F",
+    "origen": "muestra: tarjeta"
+   },
+   {
+    "nombre": "verde-500",
+    "hex": "#2AC172",
+    "origen": "muestra: tarjeta"
+   },
+   {
+    "nombre": "verde-acento",
+    "hex": "#2BFF88",
+    "origen": "el verde original de Cronopios"
+   },
+   {
+    "nombre": "verde-luz",
+    "hex": "#B6FFD6",
+    "origen": "brillo de la esfera"
+   }
+  ]
+ },
+ "oscuro": [
+  {
+   "nombre": "fondo",
+   "hex": "#030A14",
+   "uso": "página"
+  },
+  {
+   "nombre": "franja",
+   "hex": "#050B14",
+   "uso": "franja «Esta semana»"
+  },
+  {
+   "nombre": "bienvenida-izq",
+   "hex": "#0E1121",
+   "uso": "inicio del degradado morado"
+  },
+  {
+   "nombre": "panel",
+   "hex": "#08131F",
+   "uso": "tarjetas"
+  },
+  {
+   "nombre": "panel-2",
+   "hex": "#0A1A2B",
+   "uso": "zonas internas"
+  },
+  {
+   "nombre": "linea",
+   "hex": "#132235",
+   "uso": "bordes"
+  },
+  {
+   "nombre": "linea-2",
+   "hex": "#1D3A40",
+   "uso": "bordes marcados"
+  },
+  {
+   "nombre": "texto",
+   "hex": "#E6F0F8",
+   "uso": "texto principal"
+  },
+  {
+   "nombre": "texto-2",
+   "hex": "#8DA5BA",
+   "uso": "texto secundario"
+  },
+  {
+   "nombre": "texto-3",
+   "hex": "#58728A",
+   "uso": "solo detalles"
+  }
+ ],
+ "claro": [
+  {
+   "nombre": "fondo",
+   "hex": "#F4F4F1",
+   "uso": "página, blanco opaco sin tono crema"
+  },
+  {
+   "nombre": "tarjeta",
+   "hex": "#FBFBF9",
+   "uso": "tarjetas"
+  },
+  {
+   "nombre": "panel-2",
+   "hex": "#EEEEEA",
+   "uso": "zonas internas"
+  },
+  {
+   "nombre": "linea",
+   "hex": "#DEDED8",
+   "uso": "bordes"
+  },
+  {
+   "nombre": "linea-2",
+   "hex": "#C8C8C1",
+   "uso": "bordes marcados"
+  },
+  {
+   "nombre": "texto",
+   "hex": "#1C1917",
+   "uso": "texto principal"
+  },
+  {
+   "nombre": "texto-2",
+   "hex": "#57534E",
+   "uso": "texto secundario"
+  },
+  {
+   "nombre": "texto-3",
+   "hex": "#6F6A63",
+   "uso": "detalles"
+  },
+  {
+   "nombre": "violeta",
+   "hex": "#5B3FA0",
+   "uso": "botones, pestañas, enlaces"
+  },
+  {
+   "nombre": "azul",
+   "hex": "#1F5F99",
+   "uso": "detalles, foco"
+  },
+  {
+   "nombre": "verde",
+   "hex": "#0C7655",
+   "uso": "acento"
+  },
+  {
+   "nombre": "tinte-violeta",
+   "hex": "#EFE9FA",
+   "uso": "fondos suaves"
+  },
+  {
+   "nombre": "tinte-azul",
+   "hex": "#E6F2FA",
+   "uso": "fondos suaves"
+  },
+  {
+   "nombre": "tinte-verde",
+   "hex": "#E4F4EC",
+   "uso": "fondos suaves"
+  }
+ ],
+ "estados": {
+  "oscuro": [
+   {
+    "nombre": "rojo",
+    "hex": "#FF5C6C"
+   },
+   {
+    "nombre": "amarillo",
+    "hex": "#FFC53D"
+   },
+   {
+    "nombre": "verde",
+    "hex": "#2BFF88"
+   }
+  ],
+  "claro": [
+   {
+    "nombre": "rojo",
+    "hex": "#C62833"
+   },
+   {
+    "nombre": "amarillo",
+    "hex": "#8F5B00"
+   },
+   {
+    "nombre": "verde",
+    "hex": "#0C7655"
+   }
+  ]
+ },
+ "degradados": [
+  {
+   "nombre": "bienvenida",
+   "css": "linear-gradient(100deg,#0E1121 0%,#1A1931 15%,#292343 35%,#3B2F5A 55%,#523D75 75%,#684C90 100%), radial-gradient(520px 300px at 82% 18%,rgba(154,121,201,.65),transparent 70%)",
+   "uso": "Fondo morado fijo de la bienvenida (cliente y agencia). Lleva textura y curvas encima."
+  },
+  {
+   "nombre": "violeta",
+   "css": "linear-gradient(180deg,#281446 0%,#684C90 55%,#C8A0FF 100%)",
+   "uso": "Piezas y tarjetas en violeta."
+  },
+  {
+   "nombre": "azul",
+   "css": "linear-gradient(180deg,#0A1E3C 0%,#39698B 55%,#7DD3FC 100%)",
+   "uso": "Piezas y tarjetas en azul."
+  },
+  {
+   "nombre": "verde",
+   "css": "linear-gradient(180deg,#063C30 0%,#13824F 55%,#2BFF88 100%)",
+   "uso": "Piezas y tarjetas en verde (acento)."
+  },
+  {
+   "nombre": "banner",
+   "css": "linear-gradient(120deg,#0B1A2A 0%,#0F3A2C 55%,#133B2E 100%)",
+   "uso": "Banner de reportes."
+  },
+  {
+   "nombre": "boton",
+   "css": "linear-gradient(135deg,#A383D0 0%,#5C9FC5 100%)",
+   "uso": "Botón principal y pestaña activa, en oscuro."
+  }
+ ],
+ "botones": {
+  "oscuro": {
+   "fondo": "linear-gradient(135deg,#A383D0,#5C9FC5)",
+   "texto": "#070B16"
+  },
+  "claro": {
+   "fondo": "#5B3FA0",
+   "texto": "#FFFFFF"
+  },
+  "aprobar": {
+   "oscuro": {
+    "fondo": "#2BFF88",
+    "texto": "#030A14"
+   },
+   "claro": {
+    "fondo": "#0C7655",
+    "texto": "#FFFFFF"
+   }
+  }
+ },
+ "series": {
+  "oscuro": [
+   "#A383D0",
+   "#5C9FC5",
+   "#2BFF88"
+  ],
+  "claro": [
+   "#5B3FA0",
+   "#1F5F99",
+   "#0C7655"
+  ]
+ },
+ "tipografia": {
+  "textos": "Outfit 300",
+  "titulos": "Outfit 500-800",
+  "acento": "Instrument Serif cursiva",
+  "etiquetas": "JetBrains Mono, mayúsculas espaciadas"
+ },
+ "contraste": [
+  {
+   "par": "Texto sobre fondo (oscuro)",
+   "primer_plano": "#E6F0F8",
+   "fondo": "#030A14",
+   "relacion": 17.2
+  },
+  {
+   "par": "Texto secundario sobre panel (oscuro)",
+   "primer_plano": "#8DA5BA",
+   "fondo": "#08131F",
+   "relacion": 7.32
+  },
+  {
+   "par": "Verde acento sobre fondo (oscuro)",
+   "primer_plano": "#2BFF88",
+   "fondo": "#030A14",
+   "relacion": 14.91
+  },
+  {
+   "par": "Texto oscuro sobre botón violeta (oscuro)",
+   "primer_plano": "#070B16",
+   "fondo": "#A383D0",
+   "relacion": 6.28
+  },
+  {
+   "par": "Texto oscuro sobre botón azul (oscuro)",
+   "primer_plano": "#070B16",
+   "fondo": "#5C9FC5",
+   "relacion": 6.76
+  },
+  {
+   "par": "Violeta claro sobre fondo (oscuro, enlaces)",
+   "primer_plano": "#A383D0",
+   "fondo": "#030A14",
+   "relacion": 6.35
+  },
+  {
+   "par": "Azul claro sobre fondo (oscuro, enlaces)",
+   "primer_plano": "#5C9FC5",
+   "fondo": "#030A14",
+   "relacion": 6.83
+  },
+  {
+   "par": "Texto sobre fondo (claro)",
+   "primer_plano": "#1C1917",
+   "fondo": "#F4F4F1",
+   "relacion": 15.87
+  },
+  {
+   "par": "Texto secundario sobre tarjeta (claro)",
+   "primer_plano": "#57534E",
+   "fondo": "#FBFBF9",
+   "relacion": 7.36
+  },
+  {
+   "par": "Blanco sobre botón violeta (claro)",
+   "primer_plano": "#FFFFFF",
+   "fondo": "#5B3FA0",
+   "relacion": 7.88
+  },
+  {
+   "par": "Violeta sobre tarjeta (claro, enlaces)",
+   "primer_plano": "#5B3FA0",
+   "fondo": "#FBFBF9",
+   "relacion": 7.61
+  },
+  {
+   "par": "Azul sobre tarjeta (claro)",
+   "primer_plano": "#1F5F99",
+   "fondo": "#FBFBF9",
+   "relacion": 6.42
+  },
+  {
+   "par": "Verde sobre tarjeta (claro)",
+   "primer_plano": "#0C7655",
+   "fondo": "#FBFBF9",
+   "relacion": 5.42
+  },
+  {
+   "par": "Texto blanco sobre la bienvenida (centro)",
+   "primer_plano": "#F2F7FB",
+   "fondo": "#3B2F5A",
+   "relacion": 11.19
+  }
+ ]
+}

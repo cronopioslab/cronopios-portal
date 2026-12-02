@@ -20,10 +20,10 @@ from .models import MetricaDiaria
 SEMANAS = 12
 
 GRUPOS_PIEZAS = (
-    ("Publicadas", ("published",), "var(--cr-verde)"),
+    ("Publicadas", ("published",), "var(--cr-serie-3)"),
     ("Por aprobar", ("pending_client", "pending_review"), "var(--cr-amarillo)"),
-    ("Aprobadas", ("approved", "scheduled", "publishing"), "var(--cr-canal-2)"),
-    ("En trabajo", ("draft", "changes_requested", "on_hold", "rejected", "failed"), "var(--cr-gris)"),
+    ("Aprobadas", ("approved", "scheduled", "publishing"), "var(--cr-serie-1)"),
+    ("En trabajo", ("draft", "changes_requested", "on_hold", "rejected", "failed"), "var(--cr-serie-2)"),
 )
 
 

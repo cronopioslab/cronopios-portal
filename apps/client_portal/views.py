@@ -117,7 +117,6 @@ def portal_dashboard(request):
     galeria = [
         {"post": p, "r": posiciones[i][0], "y": posiciones[i][1]} for i, p in enumerate(semana)
     ]
-    fondo = next((p.mock_imagen for p in semana if p.mock_imagen), "")
 
     return render(
         request,
@@ -128,7 +127,6 @@ def portal_dashboard(request):
             "recent_published": recent_published,
             "my_actions": my_actions,
             "galeria": galeria,
-            "fondo_hero": fondo,
         },
     )
 

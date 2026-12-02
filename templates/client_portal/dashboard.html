@@ -6,15 +6,19 @@
 <div class="flex flex-col gap-5">
     <!-- Bienvenida: imagen de una pieza del cliente con desenfoque, curvas, textura y hologramas -->
     <section class="cr-hero cr-enter" aria-labelledby="cr-hola">
-        {% if fondo_hero %}<div class="cr-heroimg" style="background-image:url('{{ fondo_hero }}');" aria-hidden="true"></div>{% endif %}
         <svg class="cr-curvas" aria-hidden="true" viewBox="0 0 800 400" preserveAspectRatio="none"><path class="cr-draw" pathLength="1" d="M-20 320 C 180 220, 320 380, 520 260 S 760 120, 840 180" fill="none" stroke="#2BFF88" stroke-width="1.2"/><path class="cr-draw" pathLength="1" d="M-20 350 C 200 260, 360 400, 560 290 S 780 160, 840 210" fill="none" stroke="#F2F7FB" stroke-opacity=".35" stroke-width="1"/></svg>
         <div class="cr-grain" aria-hidden="true"></div>
-        <div class="cr-heroshade" aria-hidden="true"></div>
         {% if galeria %}
         <div class="cr-holos" aria-hidden="true">
             {% for g in galeria|slice:":3" %}{% if g.post.mock_imagen %}
             <div class="cr-holo cr-glass" style="--i:{{ forloop.counter0 }}; --ry:-14deg; top:{{ forloop.counter0 }}0%; right:{{ forloop.counter0 }}2%; margin-top:{{ forloop.counter0 }}0px;"><img src="{{ g.post.mock_imagen }}" alt="" style="display:block;width:100%;opacity:.92;"></div>
             {% endif %}{% endfor %}
+        </div>
+        {% else %}
+        <div class="cr-holos" aria-hidden="true">
+            <div class="cr-holo cr-glass" style="--i:0; --ry:-14deg; top:0%; right:2%; margin-top:0px;"><div style="width:100%;height:150px;background:var(--cr-grad-violeta);opacity:.92;"></div></div>
+            <div class="cr-holo cr-glass" style="--i:1; --ry:-14deg; top:10%; right:12%; margin-top:20px;"><div style="width:100%;height:150px;background:var(--cr-grad-azul);opacity:.92;"></div></div>
+            <div class="cr-holo cr-glass" style="--i:2; --ry:-14deg; top:20%; right:22%; margin-top:40px;"><div style="width:100%;height:150px;background:var(--cr-grad-verde);opacity:.92;"></div></div>
         </div>
         {% endif %}
         <div class="cr-herotxt">
@@ -28,22 +32,29 @@
         </div>
     </section>
 
-    <!-- Franja oscura «Esta semana»: piezas verticales, inclinadas y escalonadas; al pasar se enderezan -->
-    {% if galeria %}
+    <!-- Franja oscura «Esta semana»: siempre se ve, haya piezas o no -->
     <section class="cr-strip cr-enter" style="--i:1;" aria-label="Piezas de la semana">
         <div class="cr-grain" aria-hidden="true"></div>
         <p class="cr-eyebrow">Esta semana</p>
         <div class="cr-gallery" role="group">
             {% for g in galeria %}
-            <a class="cr-gcard" href="{% url 'client_portal:approval_queue' %}#pieza-{{ g.post.id }}" style="--r:{{ g.r }}; --y:{{ g.y }};" aria-label="Revisar pieza de {{ g.post.red_nombre }}">
+            <a class="cr-gcard {% cycle 'g-violeta' 'g-azul' 'g-verde' 'g-violeta' as grad %}" href="{% url 'client_portal:approval_queue' %}#pieza-{{ g.post.id }}" style="--r:{{ g.r }}; --y:{{ g.y }};" aria-label="Revisar pieza de {{ g.post.red_nombre }}">
                 {% if g.post.mock_imagen %}<img src="{{ g.post.mock_imagen }}" alt="">{% else %}<span class="cr-gvacio" aria-hidden="true">{{ g.post.red_nombre }}</span>{% endif %}
                 <span class="cr-eyebrow">{{ g.post.red_nombre }}</span>
             </a>
+            {% empty %}
+            <span class="cr-gcard deco g-violeta" aria-hidden="true" style="--r:-5deg; --y:14px;"></span>
+            <span class="cr-gcard deco g-azul" aria-hidden="true" style="--r:3deg; --y:-8px;"></span>
+            <span class="cr-gcard deco g-verde" aria-hidden="true" style="--r:-2deg; --y:10px;"></span>
+            <span class="cr-gcard deco g-violeta" aria-hidden="true" style="--r:5deg; --y:-4px;"></span>
             {% endfor %}
         </div>
+        {% if galeria %}
         <p class="mx-auto text-center" style="max-width:26rem; font-size:1.25rem; line-height:1.35; font-weight:400;">{{ galeria|length }} pieza{{ galeria|length|pluralize }} por revisar. <span class="cr-serif-acc" style="font-size:1.45rem; color:#2BFF88;">Tócalas para verlas en grande.</span></p>
+        {% else %}
+        <p class="mx-auto text-center" style="max-width:26rem; font-size:1.25rem; line-height:1.35; font-weight:400;">Todo al día. <span class="cr-serif-acc" style="font-size:1.45rem; color:#2BFF88;">Aquí verás las piezas de tu semana.</span></p>
+        {% endif %}
     </section>
-    {% endif %}
 
     {% if portal_tiene_reportes %}
     <!-- Banner al reporte -->
@@ -59,17 +70,17 @@
 
     <!-- Resumen -->
     <div class="cr-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));">
-        <a href="{% url 'client_portal:approval_queue' %}" class="cr-hud cr-enter p-5" style="--i:3; text-decoration:none;">
+        <a href="{% url 'client_portal:approval_queue' %}" class="cr-hud t-violeta cr-enter p-5" style="--i:3; text-decoration:none;">
             <p class="cr-eyebrow">Por aprobar</p>
             <p class="cr-num text-4xl mt-2" style="color:var(--cr-text);">{{ pending_count }}</p>
             <p class="text-[0.8125rem] mt-1" style="color:var(--cr-dim);">Piezas esperando tu revisión</p>
         </a>
-        <a href="{% url 'client_portal:published' %}" class="cr-hud cr-enter p-5" style="--i:4; text-decoration:none;">
+        <a href="{% url 'client_portal:published' %}" class="cr-hud t-azul cr-enter p-5" style="--i:4; text-decoration:none;">
             <p class="cr-eyebrow">Publicadas</p>
             <p class="cr-num text-4xl mt-2" style="color:var(--cr-text);">{{ recent_published|length }}</p>
             <p class="text-[0.8125rem] mt-1" style="color:var(--cr-dim);">Publicadas hace poco</p>
         </a>
-        <a href="{% url 'client_portal:activity' %}" class="cr-hud cr-enter p-5" style="--i:5; text-decoration:none;">
+        <a href="{% url 'client_portal:activity' %}" class="cr-hud t-verde cr-enter p-5" style="--i:5; text-decoration:none;">
             <p class="cr-eyebrow">Actividad</p>
             <p class="cr-num text-4xl mt-2" style="color:var(--cr-text);">{{ my_actions|length }}</p>
             <p class="text-[0.8125rem] mt-1" style="color:var(--cr-dim);">Tus acciones recientes</p>

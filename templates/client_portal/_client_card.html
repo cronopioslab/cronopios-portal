@@ -93,7 +93,7 @@ already-approved posts get "Pausar"; held posts show their state.
         <div class="cr-pieza-acc">
             {% if post.client_pending %}
             <button hx-post="{% url 'client_portal:approve' post_id=post.id %}" hx-swap="none"
-                    class="cr-btn fill">Aprobar</button>
+                    class="cr-btn aprobar">Aprobar</button>
             <button @click="panel = panel === 'changes' ? null : 'changes'"
                     class="cr-btn cambios">Pedir cambios</button>
             <button @click="panel = panel === 'reject' ? null : 'reject'"

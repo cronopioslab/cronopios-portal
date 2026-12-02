@@ -1,0 +1,43 @@
+/* Paleta Cronopios: la fuente única de los colores del portal, el Centro de control y la plataforma interna.
+   Oscuro es el original y va por defecto; claro es una opción (<html data-tema="claro">).
+   La misma paleta, con nombres y hex, está en branding/paleta-cronopios.md y .json para piezas y para la web.
+   Origen de cada tono: «origen» = color de partida de los degradados de las piezas; «muestra» = medido en las capturas del rediseño. */
+
+:root {
+  /* Violeta */
+  --cr-violeta-900:#281446; --cr-violeta-800:#3B2F5A; --cr-violeta-700:#523D75; --cr-violeta-600:#684C90;
+  --cr-violeta-500:#8F6EBD; --cr-violeta-400:#A383D0; --cr-violeta-300:#C8A0FF;
+  /* Azul */
+  --cr-azul-noche:#0C212C; --cr-azul-900:#0A1E3C; --cr-azul-700:#39698B; --cr-azul-500:#5C9FC5; --cr-azul-300:#7DD3FC;
+  /* Verde (el acento de siempre) */
+  --cr-verde-900:#063C30; --cr-verde-800:#0E582F; --cr-verde-700:#13824F; --cr-verde-500:#2AC172; --cr-verde-acento:#2BFF88; --cr-verde-luz:#B6FFD6;
+  /* Noche */
+  --cr-noche-bienvenida:#0E1121; --cr-noche-franja:#050B14;
+
+  /* Degradados (iguales en los dos temas: la bienvenida y las franjas son oscuras siempre) */
+  --cr-grad-bienvenida:linear-gradient(100deg,#0E1121 0%,#1A1931 15%,#292343 35%,#3B2F5A 55%,#523D75 75%,#684C90 100%),radial-gradient(520px 300px at 82% 18%,rgba(154,121,201,.65),transparent 70%);
+  --cr-grad-violeta:linear-gradient(180deg,#281446 0%,#684C90 55%,#C8A0FF 100%);
+  --cr-grad-azul:linear-gradient(180deg,#0A1E3C 0%,#39698B 55%,#7DD3FC 100%);
+  --cr-grad-verde:linear-gradient(180deg,#063C30 0%,#13824F 55%,#2BFF88 100%);
+  --cr-grad-banner:linear-gradient(120deg,#0B1A2A 0%,#0F3A2C 55%,#133B2E 100%);
+  --cr-grad-boton:linear-gradient(135deg,#A383D0 0%,#5C9FC5 100%);
+
+  /* Acentos de interfaz (oscuro) */
+  --cr-acc-violeta:#A383D0; --cr-acc-azul:#5C9FC5;
+  --cr-boton-bg:var(--cr-grad-boton); --cr-boton-txt:#070B16;
+  --cr-serie-1:#A383D0; --cr-serie-2:#5C9FC5; --cr-serie-3:#2BFF88;
+  --cr-bar-1:#5C9FC5; --cr-bar-2:#A383D0; --cr-bar-glow:rgba(163,131,208,.28); --cr-spark-glow:rgba(163,131,208,.5);
+
+  /* Fondo de página: violetas y azules sobre la noche, con un toque de verde */
+  --cr-page:radial-gradient(1000px 560px at 85% -10%,rgba(104,76,144,.34),transparent 62%),radial-gradient(900px 520px at -10% 35%,rgba(57,105,139,.22),transparent 62%),radial-gradient(800px 600px at 50% 120%,rgba(43,255,136,.07),transparent 60%),#030A14;
+}
+
+html[data-tema="claro"] {
+  --cr-acc-violeta:#5B3FA0; --cr-acc-azul:#1F5F99;
+  --cr-boton-bg:#5B3FA0; --cr-boton-txt:#FFFFFF;
+  --cr-serie-1:#5B3FA0; --cr-serie-2:#1F5F99; --cr-serie-3:#0C7655;
+  --cr-bar-1:#1F5F99; --cr-bar-2:#5B3FA0; --cr-bar-glow:transparent; --cr-spark-glow:transparent;
+  --cr-tinte-violeta:#EFE9FA; --cr-tinte-azul:#E6F2FA; --cr-tinte-verde:#E4F4EC;
+  /* Blanco opaco #F4F4F1; los resplandores son violeta, azul y verde muy suaves (nada de durazno ni crema) */
+  --cr-page:radial-gradient(900px 520px at 85% -5%,rgba(91,63,160,.08),transparent 60%),radial-gradient(800px 500px at -10% 40%,rgba(31,95,153,.07),transparent 60%),radial-gradient(700px 500px at 60% 110%,rgba(12,118,85,.06),transparent 60%),#F4F4F1;
+}
