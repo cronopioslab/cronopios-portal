@@ -131,3 +131,6 @@ body.cr-app .auth-bg { background-color:var(--surface-page); background-image:va
 .cr-side-brand .cr-wordmark b { font-size:17px; }
 .cr-side-brand .cr-wordmark i { font-size:9px; }
 .cr-side-brand .cr-tema { width:34px; height:34px; }
+
+/* El aviso de reseñas de BrightBean no se muestra en la plataforma de Cronopios (el HTML se conserva para no cambiar su lógica). */
+body.cr-app .sidebar-review-banner { display:none !important; }
