@@ -51,6 +51,9 @@ class BaseDeLaPlataformaTests(CronopiosPortalBase):
         self.assertLess(marca, boton)
         self.assertLess(boton, selector)
         self.assertEqual(html.count('id="cr-tema"'), 1)
+        self.assertEqual(len(re.findall(r"<button[^>]*data-cr-tema", html)), 2)  # barra lateral y barra superior del celular
+        self.assertNotIn("Enjoying BrightBean", html)
+        self.assertNotIn("Get started", html)
 
     def test_la_barra_lateral_tiene_sus_etiquetas_en_espanol(self):
         html = self._pagina()
