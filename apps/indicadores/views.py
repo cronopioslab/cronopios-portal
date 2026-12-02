@@ -89,7 +89,6 @@ def semaforo_agencia(request):
     filas.sort(key=lambda f: (servicios.ORDEN.get(f["peor"], 9), f["workspace"].name.lower()))
     contexto = centro.construir([f["workspace"] for f in filas], filas)
     contexto["filas"] = filas
-    contexto["nombre"] = getattr(request.user, "name", "") or ""
     return render(request, "indicadores/agencia.html", contexto)
 
 
