@@ -11,7 +11,7 @@ from apps.members.models import WorkspaceMembership
 from apps.workspaces.models import Workspace
 
 from . import panel as _panel
-from . import resumen, servicios
+from . import centro, resumen, servicios
 from .models import ConfigSemaforo, Experimento
 
 COLORES_ORDEN = (servicios.ROJO, servicios.AMARILLO, servicios.GRIS, servicios.VERDE)
@@ -73,9 +73,24 @@ def semaforo_agencia(request):
         evs = servicios.evaluar_workspace(m.workspace)
         conteo = _conteo(evs)
         peor = next((c for c in COLORES_ORDEN if conteo[c]), None)
-        filas.append({"workspace": m.workspace, "conteo": conteo, "peor": peor, "total": len(evs)})
+        principal = evs[0] if evs else None
+        verdes = conteo[servicios.VERDE]
+        filas.append(
+            {
+                "workspace": m.workspace,
+                "conteo": conteo,
+                "peor": peor,
+                "total": len(evs),
+                "principal": principal,
+                "cambio": "" if principal is None or principal.cambio_pct is None else f"{principal.cambio_pct:+.0f}%",
+                "pct_verde": round(verdes / len(evs) * 100) if evs else 0,
+            }
+        )
     filas.sort(key=lambda f: (servicios.ORDEN.get(f["peor"], 9), f["workspace"].name.lower()))
-    return render(request, "indicadores/agencia.html", {"filas": filas})
+    contexto = centro.construir([f["workspace"] for f in filas], filas)
+    contexto["filas"] = filas
+    contexto["nombre"] = getattr(request.user, "name", "") or ""
+    return render(request, "indicadores/agencia.html", contexto)
 
 
 def _conteo(evaluaciones):

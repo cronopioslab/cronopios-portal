@@ -1,5 +1,6 @@
 """Views for the Client Portal (F-1.4)."""
 
+import zoneinfo
 from collections import defaultdict
 
 from django.db.models import F, Prefetch
@@ -15,6 +16,7 @@ from apps.common.htmx import toast_response
 from apps.composer.models import Post
 from apps.members.models import WorkspaceMembership
 
+from . import presentacion
 from .decorators import portal_auth_required
 from .services import consume_magic_link, create_portal_session, peek_magic_link
 
@@ -101,6 +103,22 @@ def portal_dashboard(request):
         post__workspace=workspace,
     ).order_by("-created_at")[:5]
 
+    # Franja «Esta semana»: las primeras piezas por aprobar (solo lectura), con su imagen
+    semana = list(
+        Post.objects.for_workspace(workspace.id)
+        .filter(platform_posts__status="pending_client")
+        .distinct()
+        .prefetch_related("platform_posts__social_account", "media_attachments__media_asset")
+        .order_by("scheduled_at", "-created_at")[:4]
+    )
+    for p in semana:
+        presentacion.anotar(p)
+    posiciones = [("-5deg", "14px"), ("3deg", "-8px"), ("-2deg", "10px"), ("5deg", "-4px")]
+    galeria = [
+        {"post": p, "r": posiciones[i][0], "y": posiciones[i][1]} for i, p in enumerate(semana)
+    ]
+    fondo = next((p.mock_imagen for p in semana if p.mock_imagen), "")
+
     return render(
         request,
         "client_portal/dashboard.html",
@@ -109,6 +127,84 @@ def portal_dashboard(request):
             "pending_count": pending_count,
             "recent_published": recent_published,
             "my_actions": my_actions,
+            "galeria": galeria,
+            "fondo_hero": fondo,
+        },
+    )
+
+
+@portal_auth_required
+@require_GET
+def portal_calendar(request):
+    """Calendario del mes (solo lectura): qué sale cada día y en qué red, y lo que ya salió."""
+    import calendar as _cal
+    import datetime as _dt
+
+    workspace = request.portal_workspace
+    tz = timezone.get_current_timezone()
+    try:
+        tz = zoneinfo.ZoneInfo(workspace.effective_timezone or "UTC")
+    except Exception:  # noqa: BLE001 - zona desconocida: se usa la del servidor
+        pass
+    hoy = timezone.now().astimezone(tz).date()
+    try:
+        anio, mes = (int(x) for x in request.GET.get("mes", "").split("-"))
+        primero = _dt.date(anio, mes, 1)
+    except (ValueError, TypeError):
+        primero = hoy.replace(day=1)
+    ultimo = primero.replace(day=_cal.monthrange(primero.year, primero.month)[1])
+    inicio = primero - _dt.timedelta(days=primero.weekday())
+    fin = ultimo + _dt.timedelta(days=6 - ultimo.weekday())
+    desde = _dt.datetime.combine(inicio, _dt.time.min, tzinfo=tz)
+    hasta = _dt.datetime.combine(fin, _dt.time.max, tzinfo=tz)
+
+    posts = list(
+        Post.objects.for_workspace(workspace.id)
+        .filter(platform_posts__status__in=["pending_client", "approved", "scheduled", "published"])
+        .distinct()
+        .prefetch_related("platform_posts__social_account", "media_attachments__media_asset")
+    )
+    por_dia = {}
+    for p in posts:
+        cuando = p.published_at or p.scheduled_at or p.proposed_publish_at
+        if not cuando:
+            continue
+        cuando = cuando.astimezone(tz) if hasattr(cuando, "astimezone") else cuando
+        if not (desde <= cuando <= hasta):
+            continue
+        presentacion.anotar(p)
+        p.cuando = cuando
+        por_dia.setdefault(cuando.date(), []).append(p)
+
+    semanas, dia = [], inicio
+    while dia <= fin:
+        fila = []
+        for _ in range(7):
+            fila.append(
+                {"fecha": dia, "fuera": dia.month != primero.month, "hoy": dia == hoy, "posts": por_dia.get(dia, [])}
+            )
+            dia += _dt.timedelta(days=1)
+        semanas.append(fila)
+    publicadas = [p for p in posts if p.published_at]
+    for p in publicadas:
+        if not hasattr(p, "mock_imagen"):
+            presentacion.anotar(p)
+    ya_salio = sorted([p for p in publicadas if p.mock_imagen], key=lambda p: p.published_at, reverse=True)[:8]
+    inclinaciones = ["-4deg", "3deg", "-2deg", "5deg", "-3deg", "2deg", "-5deg", "4deg"]
+    polas = [{"post": p, "r": inclinaciones[i % 8]} for i, p in enumerate(ya_salio)]
+    mes_anterior = (primero - _dt.timedelta(days=1)).replace(day=1)
+    mes_siguiente = (ultimo + _dt.timedelta(days=1)).replace(day=1)
+    return render(
+        request,
+        "client_portal/calendar.html",
+        {
+            "workspace": workspace,
+            "semanas": semanas,
+            "primero": primero,
+            "mes_anterior": mes_anterior.strftime("%Y-%m"),
+            "mes_siguiente": mes_siguiente.strftime("%Y-%m"),
+            "polas": polas,
+            "dias_semana": ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"],
         },
     )
 
@@ -173,6 +269,7 @@ def portal_approval_queue(request):
     # lower-ranked sibling (draft/changes_requested/on_hold) would otherwise mask a
     # pending_client child and hide the action buttons.
     for post in all_posts:
+        presentacion.anotar(post)
         post.visible_comments = comments_by_post.get(post.id, [])
         child_statuses = {pp.status for pp in post.platform_posts.all()}
         post.client_pending = "pending_client" in child_statuses

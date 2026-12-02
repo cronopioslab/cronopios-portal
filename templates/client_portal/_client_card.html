@@ -3,64 +3,83 @@ Client approval card (design "ClientCard"). Context: post (+ post.visible_commen
 = external/team comments), workspace. Pending posts get approve/request-changes/reject;
 already-approved posts get "Pausar"; held posts show their state.
 {% endcomment %}
-{% load tz approval_extras cronopios_md %}
-<div class="rounded-2xl border border-stone-200 bg-white overflow-hidden transition-shadow"
-     x-data="{ open: {% if post.client_pending %}true{% else %}false{% endif %}, panel: null, comment: '' }">
-    <div class="p-5 cursor-pointer" @click="open = !open">
-        <div class="flex items-center gap-2 mb-2.5 flex-wrap">
-            {% for pp in post.platform_posts.all %}
-            <span class="text-[0.6875rem] font-semibold px-2.5 py-0.5 rounded-full bg-stone-100 text-stone-600">{% if pp.social_account.platform == "devto" %}Blog{% elif pp.social_account.platform == "linkedin_company" %}LinkedIn (página){% else %}{{ pp.social_account.get_platform_display }}{% endif %}</span>
-            {% endfor %}
-            {% if post.client_pending %}<span class="cr-estado"><i class="sem-forma amarillo" style="color:var(--cr-amarillo)"></i>Esperando tu aprobación</span>{% elif post.client_on_hold %}<span class="cr-estado"><i class="sem-forma gris" style="color:var(--cr-dim)"></i>En pausa</span>{% elif post.client_approved %}<span class="cr-estado"><i class="sem-forma verde" style="color:var(--cr-green)"></i>Aprobada</span>{% endif %}
-            {% if post.scheduled_at %}
-            <span class="text-[0.6875rem] text-stone-400 ml-auto inline-flex items-center gap-1">
-                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                {% timezone workspace.effective_timezone|default:"UTC" %}{{ post.scheduled_at|date:"j/n/Y \a \l\a\s G:i" }}{% endtimezone %}
-            </span>
-            {% elif post.proposed_publish_at %}
-            <span class="text-[0.6875rem] text-stone-400 ml-auto">Propuesta para el {% timezone workspace.effective_timezone|default:"UTC" %}{{ post.proposed_publish_at|date:"j/n/Y" }}{% endtimezone %}</span>
-            {% endif %}
-        </div>
-
-        {% if post.title %}<p class="text-base font-semibold text-stone-900 mb-1">{{ post.title }}</p>{% endif %}
-        {% if post.is_blog_piece %}
-        <div class="text-[0.9375rem] leading-relaxed text-stone-800" :class="open ? '' : 'line-clamp-3'">{{ post.caption|cronopios_markdown }}</div>
+{% load tz approval_extras cronopios_md portal_pieza %}{% preparar_pieza post %}
+<article id="pieza-{{ post.id }}" class="cr-pieza cr-enter"
+     x-data="{ open: true, panel: null, comment: '' }">
+    {% if post.mock_imagen %}<img class="bgblur" src="{{ post.mock_imagen }}" alt="" aria-hidden="true">{% endif %}
+    <div class="cr-pieza-in">
+        {# Cada pieza, tal como se verá en su red #}
+        <div class="cr-mock-caja">
+        {% if post.mock_tipo == "li" %}
+            <div class="cr-mock li">
+                <div class="cr-mock-h"><div class="cr-mock-av">{{ workspace.name|first|upper }}</div><div><div class="cr-mock-nombre">{{ workspace.name }}</div><div style="font-size:10px;color:#666;">Publicación de LinkedIn</div></div></div>
+                <p class="cr-mock-txt">{{ post.caption }}</p>
+                {% if post.mock_video %}<video src="{{ post.mock_video }}#t=0.5" controls playsinline preload="metadata" {% if post.mock_poster %}poster="{{ post.mock_poster }}"{% endif %}></video>{% elif post.mock_imagen %}<img src="{{ post.mock_imagen }}" alt="Imagen de la pieza">{% endif %}
+                <div class="pie"><span>Recomendar</span><span>Comentar</span><span>Compartir</span><span>Enviar</span></div>
+            </div>
+        {% elif post.mock_tipo == "hist" %}
+            <div class="cr-mock hist">
+                <div class="pant">
+                    {% if post.mock_video %}<video src="{{ post.mock_video }}#t=0.5" controls playsinline preload="metadata" {% if post.mock_poster %}poster="{{ post.mock_poster }}"{% endif %}></video>{% elif post.mock_imagen %}<img src="{{ post.mock_imagen }}" alt="Imagen de la pieza">{% endif %}
+                    <div class="barras" aria-hidden="true"><i></i><i style="opacity:.45"></i></div>
+                    <div class="quien"><span class="cr-mock-av" style="width:22px;height:22px;font-size:10px;box-shadow:none;">{{ workspace.name|first|upper }}</span>{{ workspace.name|truncatechars:18 }}</div>
+                </div>
+            </div>
+        {% elif post.mock_tipo == "blog" %}
+            <div class="cr-mock blog">
+                <h4>{{ post.title|default:"Artículo del blog" }}</h4>
+                <div style="font-size:12px;line-height:1.5;color:#333;max-height:9rem;overflow:hidden;">{{ post.caption|cronopios_markdown }}</div>
+            </div>
         {% else %}
-        <p class="text-[0.9375rem] leading-relaxed text-stone-800" :class="open ? '' : 'line-clamp-3'">{{ post.caption|linebreaksbr }}</p>
+            <div class="cr-mock">
+                <div class="cr-mock-h"><div class="cr-mock-av">{{ workspace.name|first|upper }}</div><span class="cr-mock-nombre">{{ workspace.name }}</span><span style="margin-left:auto;font-size:14px;color:#555;" aria-hidden="true">···</span></div>
+                {% if post.mock_imagen %}<img src="{{ post.mock_imagen }}" alt="Imagen de la pieza">{% else %}<div style="aspect-ratio:4/5;background:#EEE;"></div>{% endif %}
+                <div class="cr-mock-acc" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z"/></svg>
+                    <svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/></svg>
+                    <svg viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>
+                </div>
+                <p class="cr-mock-txt"><b>{{ workspace.name }}</b> {{ post.caption }}</p>
+            </div>
         {% endif %}
-
-        {% if post.media_attachments.all %}
-        <div class="flex gap-2 mt-3 flex-wrap">
-            {% for pm in post.media_attachments.all %}
-            {% if pm.media_asset.file and pm.media_asset.media_type == 'image' %}
-            {# Cronopios: full size once the piece is open, so the client can really check it #}
-            <img src="{{ pm.media_asset.file.url }}" alt="Imagen {{ forloop.counter }} de la pieza" loading="lazy"
-                 class="rounded-xl border border-stone-200" :class="open ? 'w-full max-w-md h-auto' : 'w-20 h-20 object-cover'">
-            {% elif pm.media_asset.file and pm.media_asset.media_type == 'video' %}
-            {# Cronopios: clients validate reels and stories, so videos are always shown whole and playable #}
-            <video src="{{ pm.media_asset.file.url }}#t=0.5" controls playsinline preload="metadata"
-                   {% if pm.media_asset.thumbnail %}poster="{{ pm.media_asset.thumbnail.url }}"{% endif %}
-                   class="rounded-xl border border-stone-200 bg-black h-auto" style="width: calc(50% - 4px); max-width: 260px;"
-                   @click.stop></video>
-            {% elif pm.media_asset.thumbnail %}
-            <img src="{{ pm.media_asset.thumbnail.url }}" alt="Vista previa {{ forloop.counter }} de la pieza" class="w-20 h-20 rounded-xl object-cover border border-stone-200">
-            {% else %}
-            <div class="w-20 h-20 rounded-xl border border-stone-200 bg-stone-50 flex items-center justify-center text-stone-300"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></div>
-            {% endif %}
-            {% endfor %}
         </div>
-        {% endif %}
 
-        <div class="flex items-center gap-1.5 mt-3">
-            <span class="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold text-white flex-shrink-0" style="background: var(--primary);">{{ post.author.display_name|default:"?"|make_list|first|upper }}</span>
-            <span class="text-[0.75rem] text-stone-400">por {{ post.author.display_name|default:"el equipo" }} · {{ workspace.name }}</span>
-            <svg class="w-4 h-4 ml-auto text-stone-400 transition-transform" :class="open && 'rotate-180'" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        <div class="cr-pieza-info">
+            <div class="flex gap-2 items-center flex-wrap">
+                {% for pp in post.platform_posts.all %}
+                <span class="cr-red">{% if pp.social_account.platform == "devto" %}Blog{% elif pp.social_account.platform == "linkedin_company" %}LinkedIn (página){% else %}{{ pp.social_account.get_platform_display }}{% endif %}</span>
+                {% endfor %}
+                {% if post.client_pending %}<span class="cr-estado"><i class="sem-forma amarillo" style="color:var(--cr-amarillo)"></i>Esperando tu aprobación</span>{% elif post.client_on_hold %}<span class="cr-estado"><i class="sem-forma gris" style="color:var(--cr-dim)"></i>En pausa</span>{% elif post.client_approved %}<span class="cr-estado"><i class="sem-forma verde" style="color:var(--cr-green)"></i>Aprobada</span>{% endif %}
+            </div>
+            {% if post.scheduled_at %}
+            <p class="text-[0.75rem]" style="color:var(--cr-dim);">{% timezone workspace.effective_timezone|default:"UTC" %}{{ post.scheduled_at|date:"j/n/Y \a \l\a\s G:i" }}{% endtimezone %}</p>
+            {% elif post.proposed_publish_at %}
+            <p class="text-[0.75rem]" style="color:var(--cr-dim);">Propuesta para el {% timezone workspace.effective_timezone|default:"UTC" %}{{ post.proposed_publish_at|date:"j/n/Y" }}{% endtimezone %}</p>
+            {% endif %}
+            {% if post.title %}<h3 class="text-lg" style="color:var(--cr-text);">{{ post.title }}</h3>{% endif %}
+            {% if post.is_blog_piece %}
+            <div class="text-[0.9375rem] leading-relaxed" style="color:var(--cr-text);" :class="open ? '' : 'line-clamp-3'">{{ post.caption|cronopios_markdown }}</div>
+            {% else %}
+            <p class="text-[0.9375rem] leading-relaxed" style="color:var(--cr-text);" :class="open ? '' : 'line-clamp-3'">{{ post.caption|linebreaksbr }}</p>
+            {% endif %}
+            <p class="text-[0.8125rem]" style="color:var(--cr-dim);">Así se verá en {{ post.red_nombre }}.</p>
+            {% if post.mock_tipo != "hist" and post.media_attachments.all|length > 1 %}
+            <div class="flex gap-2 flex-wrap">
+                {% for pm in post.media_attachments.all %}{% if pm.media_asset.file and pm.media_asset.media_type == 'image' %}
+                <img src="{{ pm.media_asset.file.url }}" alt="Imagen {{ forloop.counter }} de la pieza" loading="lazy" class="rounded-xl border" style="width:72px;height:72px;object-fit:cover;border-color:var(--cr-line);">
+                {% endif %}{% endfor %}
+            </div>
+            {% endif %}
+            <div class="flex items-center gap-1.5">
+                <span class="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold flex-shrink-0" style="background: var(--cr-green); color:var(--cr-ok-txt);">{{ post.author.display_name|default:"?"|make_list|first|upper }}</span>
+                <span class="text-[0.75rem]" style="color:var(--cr-dim);">por {{ post.author.display_name|default:"el equipo" }} · {{ workspace.name }}</span>
+            </div>
         </div>
     </div>
 
     <div x-show="open" x-cloak class="anim-collapse">
         {% if post.visible_comments %}
-        <div class="px-5 pb-2 border-t border-stone-100 pt-3">
+        <div class="cr-comentarios">
             <p class="text-[0.6875rem] font-semibold text-stone-400 uppercase tracking-wide mb-2">Del equipo</p>
             {% for c in post.visible_comments %}
             <div class="flex gap-2 mb-2">
@@ -71,7 +90,7 @@ already-approved posts get "Pausar"; held posts show their state.
         </div>
         {% endif %}
 
-        <div class="px-5 py-4 border-t border-stone-100 flex flex-wrap items-center gap-2 bg-stone-50">
+        <div class="cr-pieza-acc">
             {% if post.client_pending %}
             <button hx-post="{% url 'client_portal:approve' post_id=post.id %}" hx-swap="none"
                     class="cr-btn fill">Aprobar</button>
@@ -98,7 +117,7 @@ already-approved posts get "Pausar"; held posts show their state.
         </div>
 
         {% if post.client_pending or post.client_approved %}
-        <div x-show="panel" x-cloak class="px-5 py-4 border-t border-stone-100 anim-collapse">
+        <div x-show="panel" x-cloak class="cr-pieza-panel anim-collapse">
             <label class="text-[0.8125rem] font-semibold text-stone-700 block mb-2"
                    x-text="panel === 'changes' ? '¿Qué cambios quieres?' : panel === 'reject' ? '¿Por qué la rechazas?' : '¿Por qué la pausas? El equipo recibe un aviso y nada se publica mientras esté en pausa.'"></label>
             <textarea id="client-comment-{{ post.id }}" name="comment" x-model="comment" rows="3"
@@ -119,4 +138,4 @@ already-approved posts get "Pausar"; held posts show their state.
         </div>
         {% endif %}
     </div>
-</div>
+</article>

@@ -8,8 +8,9 @@
      hx-target="#portal-posts" hx-select="#portal-posts" hx-swap="outerHTML">
 
     <div class="mb-6">
-        <h1 class="text-[1.375rem] font-bold tracking-tight" style="color: var(--text-primary);">Piezas para revisar</h1>
-        <p class="text-[0.875rem] mt-0.5" style="color: var(--text-secondary);">Aprueba o pide cambios. Nada se publica sin tu aprobación.</p>
+        <p class="cr-eyebrow">Piezas para revisar</p>
+        <h1 class="text-[1.75rem] mt-1.5" style="color: var(--text-primary); text-transform:none;">Para <span class="cr-serif-acc" style="font-size:2.1rem;">aprobar</span></h1>
+        <p class="text-[0.9375rem] mt-1.5" style="color: var(--text-secondary);">Cada pieza, tal como se verá en su red. Apruébala o pide cambios. Nada se publica sin tu aprobación.</p>
     </div>
 
     <div id="portal-posts">
@@ -19,7 +20,7 @@
                 <h2 class="text-[0.75rem] font-bold uppercase tracking-wider" style="color: var(--text-tertiary);">Esperan tu aprobación</h2>
                 <span class="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[0.6875rem] font-bold">{{ pending_posts|length }}</span>
             </div>
-            <div class="cr-grid">
+            <div class="flex flex-col gap-3.5">
                 {% for post in pending_posts %}{% include "client_portal/_client_card.html" %}{% endfor %}
             </div>
         </div>
@@ -28,7 +29,7 @@
         {% if decided_posts %}
         <div>
             <h2 class="text-[0.75rem] font-bold uppercase tracking-wider mb-3" style="color: var(--text-tertiary);">Aprobadas</h2>
-            <div class="cr-grid">
+            <div class="flex flex-col gap-3.5">
                 {% for post in decided_posts %}{% include "client_portal/_client_card.html" %}{% endfor %}
             </div>
         </div>

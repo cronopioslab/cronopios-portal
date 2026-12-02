@@ -3,76 +3,77 @@
 {% block title %}Inicio - {{ workspace.name }}{% endblock %}
 
 {% block content %}
-<div>
-    <!-- Welcome: Weebo, la asistente de Cronopios Lab -->
-    <div class="mb-8 flex items-start gap-4">
-        <img src="{% static 'img/cronopios-weebo.webp' %}" alt="Weebo" class="w-14 h-14 rounded-2xl flex-shrink-0">
-        <div class="flex-1 rounded-2xl rounded-tl-sm border px-4 py-3 min-w-0" style="background: var(--surface-0); border-color: var(--border);">
-            <p class="cr-eyebrow">Weebo · Cronopios Lab</p>
-            <h1 class="text-xl font-bold tracking-tight mt-0.5" style="color: var(--text-primary);">
-                Hola{% if request.user.name %} {{ request.user.name }}{% endif %}, soy Weebo.
-            </h1>
-            <p class="cr-serif text-[1.1875rem] mt-1" style="color: var(--text-secondary);">
-                Aquí revisas las piezas de {{ workspace.name }}. Puedes aprobarlas o pedir cambios con un comentario: nada se publica sin tu visto bueno.
+<div class="flex flex-col gap-5">
+    <!-- Bienvenida: imagen de una pieza del cliente con desenfoque, curvas, textura y hologramas -->
+    <section class="cr-hero cr-enter" aria-labelledby="cr-hola">
+        {% if fondo_hero %}<div class="cr-heroimg" style="background-image:url('{{ fondo_hero }}');" aria-hidden="true"></div>{% endif %}
+        <svg class="cr-curvas" aria-hidden="true" viewBox="0 0 800 400" preserveAspectRatio="none"><path class="cr-draw" pathLength="1" d="M-20 320 C 180 220, 320 380, 520 260 S 760 120, 840 180" fill="none" stroke="#2BFF88" stroke-width="1.2"/><path class="cr-draw" pathLength="1" d="M-20 350 C 200 260, 360 400, 560 290 S 780 160, 840 210" fill="none" stroke="#F2F7FB" stroke-opacity=".35" stroke-width="1"/></svg>
+        <div class="cr-grain" aria-hidden="true"></div>
+        <div class="cr-heroshade" aria-hidden="true"></div>
+        {% if galeria %}
+        <div class="cr-holos" aria-hidden="true">
+            {% for g in galeria|slice:":3" %}{% if g.post.mock_imagen %}
+            <div class="cr-holo cr-glass" style="--i:{{ forloop.counter0 }}; --ry:-14deg; top:{{ forloop.counter0 }}0%; right:{{ forloop.counter0 }}2%; margin-top:{{ forloop.counter0 }}0px;"><img src="{{ g.post.mock_imagen }}" alt="" style="display:block;width:100%;opacity:.92;"></div>
+            {% endif %}{% endfor %}
+        </div>
+        {% endif %}
+        <div class="cr-herotxt">
+            <p class="cr-eyebrow">Portal de aprobación · {{ workspace.name }}</p>
+            <h1 id="cr-hola">Hola{% if request.user.name %}, <span class="cr-serif-acc">{{ request.user.name }}</span>{% endif %}</h1>
+            <p class="mt-3" style="font-family:var(--cr-mono); font-size:13px;"><span class="cr-type">Toda marca comienza como una idea.</span></p>
+            <p class="mt-3.5 text-[1.0625rem]" style="color:rgba(242,247,251,.78);">
+                {% if pending_count %}Tienes <b class="cr-num" style="color:#fff;">{{ pending_count }}</b> pieza{{ pending_count|pluralize }} esperando tu visto bueno. Nada se publica sin tu aprobación.{% else %}Todo está al día. Nada se publica sin tu aprobación.{% endif %}
             </p>
+            <a href="{% url 'client_portal:approval_queue' %}" class="cr-btn vidrio mt-5">Revisar ahora →</a>
         </div>
-    </div>
+    </section>
 
-    <!-- Summary cards -->
-    <div class="cr-grid mb-8" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));">
-        <!-- Pending approvals -->
-        <a href="{% url 'client_portal:approval_queue' %}"
-           class="rounded-xl border p-5 transition-all"
-           style="background: var(--surface-0); border-color: var(--border);">
-            <div class="flex items-center justify-between mb-3">
-                <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background: var(--primary-soft);">
-                    <svg class="w-5 h-5" style="color: var(--primary);" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                </div>
-                {% if pending_count > 0 %}
-                <span class="w-2.5 h-2.5 rounded-full animate-pulse" style="background: var(--primary);"></span>
-                {% endif %}
-            </div>
-            <p class="cr-num text-3xl" style="color: var(--text-primary);">{{ pending_count }}</p>
-            <p class="text-[0.8125rem] mt-1" style="color: var(--text-secondary);">Piezas esperando tu revisión</p>
-        </a>
-
-        <!-- Recently published -->
-        <a href="{% url 'client_portal:published' %}"
-           class="rounded-xl border p-5 transition-all"
-           style="background: var(--surface-0); border-color: var(--border);">
-            <div class="w-10 h-10 rounded-lg flex items-center justify-center mb-3" style="background: var(--success-50);">
-                <svg class="w-5 h-5" style="color: var(--success-500);" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            </div>
-            <p class="cr-num text-3xl" style="color: var(--text-primary);">{{ recent_published|length }}</p>
-            <p class="text-[0.8125rem] mt-1" style="color: var(--text-secondary);">Publicadas hace poco</p>
-        </a>
-
-        <!-- My actions -->
-        <a href="{% url 'client_portal:activity' %}"
-           class="rounded-xl border p-5 transition-all"
-           style="background: var(--surface-0); border-color: var(--border);">
-            <div class="w-10 h-10 rounded-lg flex items-center justify-center mb-3" style="background: var(--info-50);">
-                <svg class="w-5 h-5" style="color: var(--info-500);" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z"/></svg>
-            </div>
-            <p class="cr-num text-3xl" style="color: var(--text-primary);">{{ my_actions|length }}</p>
-            <p class="text-[0.8125rem] mt-1" style="color: var(--text-secondary);">Tus acciones recientes</p>
-        </a>
-    </div>
-
-    <!-- Quick action -->
-    {% if pending_count > 0 %}
-    <div class="rounded-xl border p-5" style="background: var(--primary-soft); border-color: var(--primary-muted);">
-        <div class="flex items-center justify-between">
-            <div>
-                <p class="font-semibold text-[0.9375rem]" style="color: var(--brand-800);">Tienes {{ pending_count }} pieza{{ pending_count|pluralize }} esperando tu revisión</p>
-                <p class="text-[0.8125rem] mt-0.5" style="color: var(--brand-700);">Nada se publica sin tu aprobación</p>
-            </div>
-            <a href="{% url 'client_portal:approval_queue' %}"
-               class="cr-btn fill">
-                Revisar ahora
+    <!-- Franja oscura «Esta semana»: piezas verticales, inclinadas y escalonadas; al pasar se enderezan -->
+    {% if galeria %}
+    <section class="cr-strip cr-enter" style="--i:1;" aria-label="Piezas de la semana">
+        <div class="cr-grain" aria-hidden="true"></div>
+        <p class="cr-eyebrow">Esta semana</p>
+        <div class="cr-gallery" role="group">
+            {% for g in galeria %}
+            <a class="cr-gcard" href="{% url 'client_portal:approval_queue' %}#pieza-{{ g.post.id }}" style="--r:{{ g.r }}; --y:{{ g.y }};" aria-label="Revisar pieza de {{ g.post.red_nombre }}">
+                {% if g.post.mock_imagen %}<img src="{{ g.post.mock_imagen }}" alt="">{% else %}<span class="cr-gvacio" aria-hidden="true">{{ g.post.red_nombre }}</span>{% endif %}
+                <span class="cr-eyebrow">{{ g.post.red_nombre }}</span>
             </a>
+            {% endfor %}
         </div>
-    </div>
+        <p class="mx-auto text-center" style="max-width:26rem; font-size:1.25rem; line-height:1.35; font-weight:400;">{{ galeria|length }} pieza{{ galeria|length|pluralize }} por revisar. <span class="cr-serif-acc" style="font-size:1.45rem; color:#2BFF88;">Tócalas para verlas en grande.</span></p>
+    </section>
     {% endif %}
+
+    {% if portal_tiene_reportes %}
+    <!-- Banner al reporte -->
+    <section class="cr-banner cr-enter" style="--i:2;">
+        <div class="cr-grain" aria-hidden="true"></div>
+        <div class="in">
+            <div class="flex gap-2 mb-4 flex-wrap"><span class="cr-pilltag on">Nuevo</span><span class="cr-pilltag">Cómo vienen tus resultados</span></div>
+            <h2>Tus resultados, <span class="cr-serif-acc">en lenguaje claro.</span></h2>
+            <a href="{% url 'client_portal:reports' %}" class="cr-btn blanco mt-5">Ver reportes →</a>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Resumen -->
+    <div class="cr-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));">
+        <a href="{% url 'client_portal:approval_queue' %}" class="cr-hud cr-enter p-5" style="--i:3; text-decoration:none;">
+            <p class="cr-eyebrow">Por aprobar</p>
+            <p class="cr-num text-4xl mt-2" style="color:var(--cr-text);">{{ pending_count }}</p>
+            <p class="text-[0.8125rem] mt-1" style="color:var(--cr-dim);">Piezas esperando tu revisión</p>
+        </a>
+        <a href="{% url 'client_portal:published' %}" class="cr-hud cr-enter p-5" style="--i:4; text-decoration:none;">
+            <p class="cr-eyebrow">Publicadas</p>
+            <p class="cr-num text-4xl mt-2" style="color:var(--cr-text);">{{ recent_published|length }}</p>
+            <p class="text-[0.8125rem] mt-1" style="color:var(--cr-dim);">Publicadas hace poco</p>
+        </a>
+        <a href="{% url 'client_portal:activity' %}" class="cr-hud cr-enter p-5" style="--i:5; text-decoration:none;">
+            <p class="cr-eyebrow">Actividad</p>
+            <p class="cr-num text-4xl mt-2" style="color:var(--cr-text);">{{ my_actions|length }}</p>
+            <p class="text-[0.8125rem] mt-1" style="color:var(--cr-dim);">Tus acciones recientes</p>
+        </a>
+    </div>
 </div>
 {% endblock %}

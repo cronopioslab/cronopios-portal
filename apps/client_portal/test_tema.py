@@ -1,4 +1,4 @@
-"""Tema claro (por defecto) u oscuro en el portal del cliente: botón luna/sol junto a «Salir»,
+"""Tema oscuro (por defecto, el original de Cronopios) o claro (opción) en el portal del cliente: botón luna/sol junto a «Salir»,
 elección recordada en el navegador, blanco opaco sin tono crema y contraste legible."""
 
 import re
@@ -12,7 +12,7 @@ from apps.client_portal.test_cronopios import CronopiosPortalBase
 
 CSS = Path(settings.BASE_DIR) / "static" / "css" / "cronopios-2026.css"
 PLANTILLAS = Path(settings.BASE_DIR) / "templates"
-PAGINAS = ["/portal/", "/portal/approvals/", "/portal/published/", "/portal/activity/", "/portal/reports/", "/portal/metrics/"]
+PAGINAS = ["/portal/", "/portal/approvals/", "/portal/calendar/", "/portal/published/", "/portal/activity/", "/portal/reports/", "/portal/metrics/"]
 
 
 def _bloque(css, selector):
@@ -44,17 +44,17 @@ class TemaTests(CronopiosPortalBase):
         navegador.post(f"/portal/{token.token}/")
         return navegador
 
-    def test_claro_por_defecto_en_todas_las_pantallas(self):
+    def test_oscuro_por_defecto_en_todas_las_pantallas(self):
         navegador = self.entrar()
         for ruta in PAGINAS:
             html = navegador.get(ruta).content.decode()
-            self.assertIn('<html lang="es" data-tema="claro">', html, ruta)
+            self.assertIn('<html lang="es" data-tema="oscuro">', html, ruta)
 
     def test_pantallas_de_acceso_y_enlace_vencido_tambien_siguen_el_tema(self):
         token = MagicLinkToken.objects.create(user=self.client_user, workspace=self.workspace)
         for url in (f"/portal/{token.token}/", "/portal/expired/"):
             html = Client().get(url).content.decode()
-            self.assertIn('data-tema="claro"', html, url)
+            self.assertIn('data-tema="oscuro"', html, url)
             self.assertIn("localStorage.getItem('cr-tema')", html, url)
 
     def test_el_boton_luna_sol_esta_junto_a_salir_y_tiene_nombre_accesible(self):
@@ -64,7 +64,7 @@ class TemaTests(CronopiosPortalBase):
         salir = html.index('aria-label="Salir"')
         self.assertLess(boton, salir)
         self.assertLess(salir - boton, 1400)  # inmediatamente antes, sin otros elementos de por medio
-        self.assertIn('aria-label="Cambiar a apariencia oscura"', html)
+        self.assertIn('aria-label="Cambiar a apariencia clara"', html)
         self.assertIn("cr-ico-luna", html)
         self.assertIn("cr-ico-sol", html)
 
@@ -139,3 +139,37 @@ class TemaTests(CronopiosPortalBase):
             self.assertIn(nombre, claro, nombre)
             # una barra o sector es un gráfico: 3:1 sobre la tarjeta basta (no es texto)
             self.assertGreaterEqual(_contraste(claro[nombre].strip(), claro["--cr-panel"].strip()), 3, nombre)
+
+
+class RedisenoTests(CronopiosPortalBase):
+    """Rediseño: logos sin fondo, robot solo en el botón de contacto, barra en píldora y pantallas nuevas."""
+
+    def entrar(self):
+        token = MagicLinkToken.objects.create(user=self.client_user, workspace=self.workspace)
+        navegador = Client()
+        navegador.post(f"/portal/{token.token}/")
+        return navegador
+
+    def test_la_marca_es_texto_sin_fondo_y_el_robot_solo_esta_en_el_boton_de_contacto(self):
+        navegador = self.entrar()
+        for ruta in PAGINAS:
+            html = navegador.get(ruta).content.decode()
+            self.assertIn('class="cr-wordmark sm"', html, ruta)
+            self.assertNotIn("cronopios-logo", html, ruta)  # el logo con su cuadro negro ya no se usa
+            self.assertEqual(html.count("cronopios-weebo"), 1, ruta)  # solo el robot del botón «¿Hablamos?»
+            self.assertIn('class="cr-chatorb"', html, ruta)
+
+    def test_logos_de_clientes_sin_recuadro_en_los_dos_temas(self):
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "cronopios-rediseno.css").read_text()
+        self.assertIn('html[data-tema="oscuro"] .cr-logo-cliente { filter:brightness(0) invert(1); }', css)
+        self.assertIn('html[data-tema="claro"] .cr-logo-cliente { filter:brightness(0); }', css)
+        self.assertNotIn("background:#", css.split(".cr-logo-cliente {")[1].split("}")[0])
+
+    def test_el_calendario_responde_y_cambia_de_mes(self):
+        navegador = self.entrar()
+        self.assertEqual(navegador.get("/portal/calendar/").status_code, 200)
+        self.assertEqual(navegador.get("/portal/calendar/?mes=2027-02").status_code, 200)
+        self.assertEqual(navegador.get("/portal/calendar/?mes=basura").status_code, 200)
+
+    def test_el_calendario_exige_sesion_del_portal(self):
+        self.assertNotEqual(Client().get("/portal/calendar/").status_code, 200)

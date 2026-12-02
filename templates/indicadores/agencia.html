@@ -1,22 +1,214 @@
-{% extends "base.html" %}
-{% block title %}Semáforo · todos los clientes{% endblock %}
-
-{% block content %}
-{% include "indicadores/_estilos.html" %}
-<div style="max-width: 900px; margin: 0 auto; padding: 24px 16px;">
-    <h1 style="font-size:1.25rem; font-weight:700; color:var(--text-primary);">Semáforo · todos los clientes</h1>
-    <p style="font-size:.8125rem; color:var(--text-secondary); margin:2px 0 18px;">El cliente que más atención pide, primero.</p>
-    <div style="border:1px solid var(--border); border-radius:12px; overflow:hidden; background:var(--surface-0);">
-        {% for f in filas %}
-        <a href="{% url 'indicadores:workspace' workspace_id=f.workspace.id %}" style="display:flex; align-items:center; gap:14px; padding:14px 16px; border-top:{% if forloop.first %}0{% else %}1px solid var(--border){% endif %}; text-decoration:none;">
-            <span style="flex:1; font-weight:600; color:var(--text-primary);">{{ f.workspace.name }}</span>
-            {% if f.total %}
-                {% for color, n in f.conteo.items %}{% if n %}{% include "indicadores/_badge.html" with color=color %}<span style="font-size:.8125rem; color:var(--text-secondary);">{{ n }}</span>{% endif %}{% endfor %}
-            {% else %}<span style="font-size:.8125rem; color:var(--text-tertiary);">sin indicadores</span>{% endif %}
-        </a>
-        {% empty %}
-        <p style="padding:24px; text-align:center; color:var(--text-secondary);">No hay clientes para mostrar.</p>
-        {% endfor %}
+{% load static %}
+<!DOCTYPE html>
+<html lang="es" data-tema="oscuro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Centro de control · Cronopios Lab</title>
+    <link rel="icon" href="{% static 'favicon/favicon.ico' %}" sizes="any">
+    <link rel="icon" type="image/svg+xml" href="{% static 'favicon/favicon.svg' %}">
+    <link rel="stylesheet" href="{% static 'css/dist/styles.css' %}">
+    <link rel="stylesheet" href="{% static 'css/cronopios-2026.css' %}">
+    <link rel="stylesheet" href="{% static 'css/cronopios-rediseno.css' %}">
+    {% include "client_portal/_tema_head.html" %}
+</head>
+<body class="cr26 min-h-screen" style="font-family: var(--cr-display); color: var(--cr-text);">
+    <div class="cr-barwrap">
+        <header class="cr-bar">
+            <a href="{% url 'indicadores:agencia' %}" class="flex items-center gap-2.5" style="text-decoration:none;">
+                <span class="cr-wordmark" role="img" aria-label="Cronopios lab"><b>CRONOPIOS</b><i>lab</i></span>
+                <span class="cr-eyebrow hidden sm:inline" style="color:var(--cr-dim);">Centro de control</span>
+            </a>
+            <div class="flex-1"></div>
+            <nav aria-label="Agencia">
+                <a href="{% url 'indicadores:agencia' %}" class="cr-nav" aria-current="page">Semáforo</a>
+                <a href="{% url 'indicadores:metricas_agencia' %}" class="cr-nav">Métricas</a>
+                <a href="/" class="cr-nav">Plataforma</a>
+            </nav>
+            <button type="button" id="cr-tema" class="cr-tema" aria-label="Cambiar a apariencia clara" title="Apariencia clara u oscura">
+                <svg class="cr-ico-luna" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+                <svg class="cr-ico-sol" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path stroke-linecap="round" d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+            </button>
+            <a href="{% url 'accounts:logout' %}" class="cr-salir">Salir</a>
+        </header>
     </div>
-</div>
-{% endblock %}
+
+    <main class="cr-ag">
+        <!-- Bienvenida tipo escena: curvas que se dibujan, textura, esferas y hologramas con datos reales -->
+        <section class="cr-aghero cr-enter" aria-labelledby="cr-buenos">
+            <svg class="cr-curvas" aria-hidden="true" viewBox="0 0 1000 520" preserveAspectRatio="none"><path class="cr-draw" pathLength="1" d="M-40 430 C 220 300, 420 520, 640 360 S 940 160, 1060 240" fill="none" stroke="#2BFF88" stroke-width="1.4"/><path class="cr-draw" pathLength="1" d="M-40 470 C 240 350, 460 560, 680 400 S 960 210, 1060 290" fill="none" stroke="#7DD3FC" stroke-opacity=".6" stroke-width="1"/></svg>
+            <div class="cr-grain" aria-hidden="true"></div>
+            <span class="cr-sphere cr-s1" aria-hidden="true"></span><span class="cr-sphere cr-s2" aria-hidden="true"></span><span class="cr-sphere cr-s3" aria-hidden="true"></span>
+            <div class="cr-agcopy">
+                <p class="cr-eyebrow">Parte del día</p>
+                <h1 id="cr-buenos">Buenos días{% if nombre %}, <span class="cr-serif-acc">{{ nombre }}</span>{% endif %}</h1>
+                <p class="mt-3.5 text-[1.0625rem]" style="color:rgba(242,247,251,.78); max-width:26rem;">
+                    {% if con_indicadores %}{{ en_verde }} de {{ con_indicadores }} cliente{{ con_indicadores|pluralize }} en verde{% if resumen.rojo %}, {{ resumen.rojo }} en riesgo{% endif %}. {% endif %}{{ esperan }} pieza{{ esperan|pluralize }} esper{{ esperan|pluralize:"a,an" }} aprobación.
+                </p>
+                <div class="flex gap-2.5 flex-wrap mt-5">
+                    <a href="#semaforo" class="cr-btn fill" style="background:#2BFF88;color:#030A14;border-color:#2BFF88;">Ver semáforo →</a>
+                    <span class="cr-eyebrow inline-flex items-center" style="min-height:44px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.06);color:#F2F7FB;">● En línea · {{ hoy|date:"M Y" }}</span>
+                </div>
+            </div>
+            <div class="cr-agstage" aria-label="Resumen del día">
+                <div class="cr-glass cr-holo cr-h-main" style="--i:0; --ry:-10deg;">
+                    <p class="cr-eyebrow" style="color:#2BFF88;">North Star · Cronopios</p>
+                    <div class="flex items-baseline gap-2 mt-1.5">
+                        <span class="cr-num" style="font-size:54px; font-weight:800; line-height:1;">{{ en_verde }}<span style="font-size:28px; opacity:.6;"> / {{ con_indicadores }}</span></span>
+                        <span style="font-size:13px; opacity:.8;">en verde</span>
+                    </div>
+                    <div class="flex flex-col gap-2 mt-3.5">
+                        {% for f in filas %}{% if f.total %}
+                        <div class="flex items-center gap-2.5" style="font-size:13px;">
+                            <span style="width:90px; flex-shrink:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ f.workspace.name }}</span>
+                            <span style="flex:1; height:5px; border-radius:9px; background:rgba(255,255,255,.18); overflow:hidden;"><span class="cr-fillx" style="display:block; height:100%; width:{{ f.pct_verde }}%; background:var(--cr-{{ f.peor|default:'gris' }}); box-shadow:0 0 10px var(--cr-{{ f.peor|default:'gris' }});"></span></span>
+                            <span class="cr-num" style="width:36px; text-align:right; font-weight:700;">{{ f.pct_verde }}%</span>
+                        </div>
+                        {% endif %}{% endfor %}
+                    </div>
+                </div>
+                {% with v=series.0 %}
+                <div class="cr-glass cr-holo" style="--i:1; --ry:-14deg; right:2%; top:0; width:170px; padding:14px 16px;">
+                    <p class="cr-eyebrow" style="font-size:9px; color:#2BFF88;">Visitas · 12 semanas</p>
+                    <p class="cr-num" style="font-size:28px; font-weight:800; margin-top:4px;">{% if v.vacia %}—{% else %}{{ v.total }}{% endif %}</p>
+                    <p class="cr-num" style="font-size:12px; font-weight:700; color:#2BFF88;">{% if v.vacia %}sin datos todavía{% else %}{{ v.cambio|default:"" }}{% endif %}</p>
+                </div>
+                {% endwith %}
+                <div class="cr-glass cr-holo" style="--i:2; --ry:-8deg; right:6%; top:140px; width:170px; padding:14px 16px;">
+                    <p class="cr-eyebrow" style="font-size:9px; color:#2BFF88;">Esperan aprobación</p>
+                    <p class="cr-num" style="font-size:28px; font-weight:800; margin-top:4px;">{{ esperan }}</p>
+                    <p style="font-size:12px; opacity:.8;">piezas del cliente</p>
+                </div>
+                <div class="cr-glass cr-holo" style="--i:3; --ry:-12deg; right:0; top:262px; width:170px; padding:14px 16px;">
+                    <p class="cr-eyebrow" style="font-size:9px; color:#2BFF88;">Publicadas</p>
+                    <p class="cr-num" style="font-size:28px; font-weight:800; margin-top:4px;">{{ esta_semana }}</p>
+                    <p style="font-size:12px; opacity:.8;">esta semana</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Rendimiento general -->
+        <section class="cr-hud cr-seccion cr-enter" aria-labelledby="cr-rend">
+            <div class="flex justify-between items-start gap-3 flex-wrap">
+                <div><p class="cr-eyebrow">Todos los clientes · 12 semanas</p><h2 id="cr-rend">Rendimiento general</h2></div>
+                <div role="group" aria-label="Métrica del gráfico" class="inline-flex gap-1.5 flex-wrap" id="cr-tabs">
+                    {% for s in series %}<button type="button" class="cr-btn {% if forloop.first %}fill{% endif %}" data-serie="{{ s.clave }}" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}" style="min-height:38px;padding:0 16px;">{{ s.etiqueta }}</button>{% endfor %}
+                </div>
+            </div>
+            {% for s in series %}
+            <div class="cr-serie" data-serie="{{ s.clave }}" {% if not forloop.first %}hidden{% endif %}>
+                {% if s.vacia %}
+                <p class="mt-6 mb-2" style="color:var(--cr-dim);">Todavía no hay datos de {{ s.etiqueta|lower }}. Cuando se conecten, aparecen aquí.</p>
+                {% else %}
+                <div class="flex items-baseline gap-3 mt-3">
+                    <span class="cr-num" style="font-size:32px; font-weight:800;">{{ s.total }}</span>
+                    {% if s.cambio %}<span class="cr-num" style="font-size:13px; font-weight:700; padding:3px 9px; border-radius:2px; background:color-mix(in srgb,var(--cr-{% if s.sube %}verde{% else %}rojo{% endif %}) 14%,transparent); color:var(--cr-{% if s.sube %}verde{% else %}rojo{% endif %});">{{ s.cambio }} vs. 4 semanas antes</span>{% endif %}
+                </div>
+                <svg role="img" aria-label="{{ s.etiqueta }} por semana, últimas 12 semanas" viewBox="0 0 600 230" preserveAspectRatio="none" style="display:block; width:100%; height:230px; margin-top:8px; overflow:visible;">
+                    <defs><linearGradient id="g-{{ s.clave }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--cr-green);stop-opacity:.38"/><stop offset="1" style="stop-color:var(--cr-green);stop-opacity:0"/></linearGradient></defs>
+                    <g style="stroke:var(--cr-line-2);" stroke-dasharray="3 5" fill="none"><path d="M0 14H600M0 64H600M0 114H600M0 164H600M0 200H600"/></g>
+                    <path class="cr-fade" d="{{ s.area }}" fill="url(#g-{{ s.clave }})"/>
+                    <path class="cr-draw" pathLength="1" d="{{ s.linea }}" fill="none" style="stroke:var(--cr-green);" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+                    <path class="cr-fade" d="{{ s.puntos }}" style="fill:var(--cr-bg);stroke:var(--cr-green);" stroke-width="2"/>
+                    <circle class="cr-fade" cx="{{ s.fx }}" cy="{{ s.fy }}" r="6" style="fill:var(--cr-green);stroke:var(--cr-bg);" stroke-width="2"/>
+                </svg>
+                <p class="mt-1.5 text-[0.75rem]" style="color:var(--cr-dim); font-family:var(--cr-mono);">Valor máximo semanal: {{ s.y.0 }}. Cada punto es una semana.</p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </section>
+
+        <div class="flex flex-wrap gap-5 items-start">
+            <!-- Semáforo SIN forma de semáforo: cada cliente se tiñe según sus métricas -->
+            <section class="cr-hud cr-seccion cr-enter" id="semaforo" style="flex:999 1 520px; min-width:0;" aria-labelledby="cr-sem">
+                <div class="flex justify-between items-center gap-4 flex-wrap mb-4">
+                    <div><p class="cr-eyebrow">Solo lo ves tú</p><h2 id="cr-sem">Semáforo de cuentas</h2></div>
+                    <p class="cr-num" style="font-size:13px; color:var(--cr-dim);">{{ resumen.rojo }} en riesgo · {{ resumen.amarillo }} con atención · {{ resumen.verde }} bien{% if resumen.gris %} · {{ resumen.gris }} sin configurar{% endif %}</p>
+                </div>
+                <div class="flex flex-col gap-2.5">
+                    {% for f in filas %}
+                    <a href="{% url 'indicadores:workspace' workspace_id=f.workspace.id %}" class="cr-cuenta cr-enter {% if f.total %}{{ f.peor|default:'gris' }}{% else %}gris{% endif %}" style="--i:{{ forloop.counter0 }};">
+                        <div class="flex-1 min-w-0" style="flex-basis:200px;">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span style="font-weight:800; font-size:15px;">{{ f.workspace.name }}</span>
+                                <span class="cr-estado-txt {% if f.total %}{{ f.peor|default:'gris' }}{% else %}gris{% endif %}">{% if not f.total %}Sin indicadores{% elif f.peor == 'rojo' %}En riesgo{% elif f.peor == 'amarillo' %}Con atención{% elif f.peor == 'verde' %}Bien{% else %}Sin configurar{% endif %}</span>
+                            </div>
+                            {% if f.principal %}<p style="font-size:13px; color:var(--cr-dim); margin-top:2px;">{{ f.principal.razon }}</p>{% endif %}
+                        </div>
+                        {% if f.principal %}
+                        <div class="text-right" style="flex-shrink:0;">
+                            <p class="cr-eyebrow" style="font-size:9px; color:var(--cr-dim);">{{ f.principal.indicador.nombre|truncatechars:28 }}</p>
+                            <p class="cr-num" style="font-size:18px; font-weight:700; color:var(--cr-{{ f.principal.color }});">{{ f.cambio|default:"—" }}</p>
+                        </div>
+                        {% endif %}
+                    </a>
+                    {% empty %}
+                    <p style="color:var(--cr-dim);">No hay clientes para mostrar.</p>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="cr-hud cr-seccion cr-enter" style="flex:1 1 280px; min-width:0; display:flex; flex-direction:column; gap:14px;" aria-labelledby="cr-piezas">
+                <div><p class="cr-eyebrow">Este mes</p><h2 id="cr-piezas">Piezas del mes</h2></div>
+                <div class="flex items-center gap-4 flex-wrap">
+                    <div style="position:relative; width:140px; height:140px; flex-shrink:0;">
+                        <svg role="img" aria-label="Piezas del mes por estado" viewBox="0 0 140 140" width="140" height="140" style="transform:rotate(-90deg);">
+                            <circle cx="70" cy="70" r="54" fill="none" style="stroke:var(--cr-track);" stroke-width="16"/>
+                            {% for g in dona %}{% if g.n %}<circle cx="70" cy="70" r="54" fill="none" style="stroke:{{ g.color }};" stroke-width="16" stroke-dasharray="{{ g.dash }}" stroke-dashoffset="{{ g.off }}"/>{% endif %}{% endfor %}
+                        </svg>
+                        <div style="position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+                            <span class="cr-num" style="font-size:28px; font-weight:800;">{{ total_piezas }}</span>
+                            <span class="cr-eyebrow" style="font-size:9px; color:var(--cr-dim);">piezas</span>
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-2 flex-1" style="min-width:120px;">
+                        {% for g in dona %}
+                        <div class="flex items-center gap-2" style="font-size:13px;"><span style="width:10px;height:10px;border-radius:3px;background:{{ g.color }};flex:none;"></span><span class="flex-1">{{ g.label }}</span><span class="cr-num" style="font-weight:700;">{{ g.n }}</span></div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div style="border-top:1px solid var(--cr-line); padding-top:12px;">
+                    <div class="flex justify-between mb-2.5" style="font-size:13px; color:var(--cr-dim);"><span>Publicadas por semana</span><span class="cr-num" style="color:var(--cr-text); font-weight:700;">{{ esta_semana }} esta semana</span></div>
+                    <div class="flex items-end gap-2" style="height:110px; border-bottom:1px solid var(--cr-line-2);">
+                        {% for b in barras %}
+                        <div class="flex-1 flex flex-col items-center justify-end gap-1" style="height:100%;">
+                            <span class="cr-num" style="font-size:10px; color:var(--cr-dim);">{{ b.v }}</span>
+                            <div class="cr-grow" style="--i:{{ b.i }}; width:100%; height:{{ b.alto|floatformat:0 }}%; min-height:{% if b.v %}3px{% else %}1px{% endif %}; border-radius:4px 4px 0 0; background:linear-gradient(180deg,var(--cr-bar-2),var(--cr-bar-1)); box-shadow:0 0 12px var(--cr-bar-glow);" title="{{ b.v }} publicada{{ b.v|pluralize }} · semana del {{ b.label }}"></div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <div class="flex gap-2 mt-1.5">{% for b in barras %}<span class="cr-num flex-1 text-center" style="min-width:0; overflow:hidden; font-size:10px; color:var(--cr-dim); font-family:var(--cr-mono);">{{ b.label }}</span>{% endfor %}</div>
+                </div>
+            </section>
+        </div>
+
+        <section class="cr-hud cr-seccion cr-enter" aria-labelledby="cr-ult">
+            <div class="mb-3"><p class="cr-eyebrow">Todas las cuentas</p><h2 id="cr-ult">Últimas publicaciones</h2></div>
+            <div style="overflow-x:auto;">
+                <table class="cr-tabla">
+                    <thead><tr><th>Pieza</th><th>Cliente</th><th>Red</th><th>Fecha</th></tr></thead>
+                    <tbody>
+                    {% for r in recientes %}
+                        <tr><td style="font-weight:500;">{{ r.titulo }}</td><td style="color:var(--cr-dim);">{{ r.cliente }}</td><td style="color:var(--cr-dim);">{{ r.red }}</td><td class="cr-num" style="color:var(--cr-dim);">{{ r.fecha|date:"j/n/Y G:i" }}</td></tr>
+                    {% empty %}
+                        <tr><td colspan="4" style="text-align:center; color:var(--cr-dim); padding:24px;">Todavía no hay publicaciones.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script nonce="{{ request.csp_nonce }}">
+      (function(){
+        var b=document.getElementById('cr-tema'); if(b){
+          function et(){ var o=document.documentElement.getAttribute('data-tema')==='oscuro'; b.setAttribute('aria-label', o?'Cambiar a apariencia clara':'Cambiar a apariencia oscura'); }
+          et(); b.addEventListener('click', function(){ var o=document.documentElement.getAttribute('data-tema')==='oscuro', n=o?'claro':'oscuro'; document.documentElement.setAttribute('data-tema', n); try{ localStorage.setItem('cr-tema', n); }catch(e){} et(); });
+        }
+        var tabs=document.getElementById('cr-tabs'); if(tabs){ tabs.addEventListener('click', function(e){ var t=e.target.closest('button[data-serie]'); if(!t) return;
+          tabs.querySelectorAll('button').forEach(function(x){ var on=x===t; x.setAttribute('aria-pressed', on?'true':'false'); x.classList.toggle('fill', on); });
+          document.querySelectorAll('.cr-serie').forEach(function(s){ s.hidden = s.getAttribute('data-serie')!==t.getAttribute('data-serie'); }); }); }
+      })();
+    </script>
+</body>
+</html>

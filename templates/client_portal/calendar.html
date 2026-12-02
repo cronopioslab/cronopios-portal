@@ -1,0 +1,46 @@
+{% extends "client_portal/portal_base.html" %}
+{% load tz %}
+{% block title %}Calendario - {{ workspace.name }}{% endblock %}
+
+{% block content %}
+<div>
+    <div class="flex justify-between items-end gap-3 flex-wrap">
+        <div>
+            <p class="cr-eyebrow">Calendario</p>
+            <h1 class="text-[1.75rem] mt-1" style="color:var(--cr-text);">{{ primero|date:"F Y" }}</h1>
+            <p class="text-[0.9375rem] mt-1.5" style="color:var(--cr-dim);">Lo que se publica cada día y en qué red.</p>
+        </div>
+        <div class="flex gap-2 items-center flex-wrap" style="font-size:.8125rem; color:var(--cr-dim);">
+            <a class="cr-btn suave" style="min-height:36px; padding:0 14px;" href="?mes={{ mes_anterior }}" aria-label="Mes anterior">←</a>
+            <a class="cr-btn suave" style="min-height:36px; padding:0 14px;" href="{% url 'client_portal:calendar' %}">Hoy</a>
+            <a class="cr-btn suave" style="min-height:36px; padding:0 14px;" href="?mes={{ mes_siguiente }}" aria-label="Mes siguiente">→</a>
+        </div>
+    </div>
+    <div class="cr-hud mt-4 p-3.5" style="overflow-x:auto;">
+        <div class="cr-cal">
+            {% for d in dias_semana %}<div class="cr-eyebrow" style="padding:4px 6px; color:var(--cr-dim);">{{ d }}</div>{% endfor %}
+            {% for semana in semanas %}{% for c in semana %}
+            <div class="cr-cal-dia{% if c.fuera %} fuera{% endif %}{% if c.hoy %} hoy{% endif %}">
+                <div class="cr-num" style="font-size:12px; color:{% if c.hoy %}var(--cr-green){% else %}var(--cr-dim){% endif %};">{{ c.fecha.day }}</div>
+                {% for p in c.posts %}
+                <a class="cr-cal-ev cr-red-{{ p.red_clave }}" href="{% url 'client_portal:approval_queue' %}#pieza-{{ p.id }}" title="{{ p.red_nombre }} · {{ p.title|default:p.caption|truncatechars:60 }}"><span>{{ p.red_nombre }}</span></a>
+                {% endfor %}
+            </div>
+            {% endfor %}{% endfor %}
+        </div>
+    </div>
+    <p class="mt-3 text-[0.75rem]" style="color:var(--cr-dim);">Cada color es una red: Instagram, LinkedIn, Facebook y Blog. Toca una pieza para verla.</p>
+
+    {% if polas %}
+    <div class="mt-7">
+        <p class="cr-eyebrow">Ya publicado</p>
+        <h2 class="text-[1.375rem] mt-1.5" style="color:var(--cr-text);">Lo que <span class="cr-serif-acc" style="font-size:1.7rem;">ya salió</span></h2>
+        <div class="cr-polas">
+            {% for q in polas %}
+            <figure class="cr-pola" style="--r:{{ q.r }}; margin:0;"><img src="{{ q.post.mock_imagen }}" alt="Pieza publicada en {{ q.post.red_nombre }}"><p>{{ q.post.red_nombre }} · {{ q.post.published_at|date:"j/n" }}</p></figure>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

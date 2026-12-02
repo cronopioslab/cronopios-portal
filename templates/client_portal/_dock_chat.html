@@ -1,0 +1,37 @@
+{% load static %}
+{# Pendientes (panel a la derecha que se esconde) y botón para comunicarse. No lleva lógica: solo enlaza a la pieza. #}
+{% if portal_pendientes %}
+{% if request.resolver_match.url_name != 'approval_queue' %}
+<button type="button" id="cr-docktab" class="cr-docktab" hidden aria-label="Ver {{ portal_pendientes_total }} pieza{{ portal_pendientes_total|pluralize }} pendiente{{ portal_pendientes_total|pluralize }}">
+    <span class="cr-badge">{{ portal_pendientes_total }}</span><span class="cr-vlabel">Pendientes</span>
+</button>
+<div id="cr-dock" class="cr-dock" role="region" aria-label="Piezas pendientes de tu aprobación">
+    <div class="flex items-center justify-between w-full gap-1">
+        <span class="cr-badge" title="Piezas por revisar">{{ portal_pendientes_total }}</span>
+        <button type="button" id="cr-dockx" class="cr-dockx" aria-label="Esconder pendientes" title="Esconder">›</button>
+    </div>
+    <div class="cr-eyebrow" style="font-size:9px; text-align:center;">Pendientes</div>
+    <div class="tray">
+        {% for p in portal_pendientes %}
+        <a href="{% url 'client_portal:approval_queue' %}#pieza-{{ p.id }}" class="cr-thumb" style="--i:{{ forloop.counter0 }};" aria-label="Revisar pieza: {{ p.titulo }}">
+            {% if p.thumb %}<img src="{{ p.thumb }}" alt="" loading="lazy">{% else %}<span class="cr-gvacio" aria-hidden="true">·</span>{% endif %}
+        </a>
+        {% endfor %}
+    </div>
+</div>
+<script nonce="{{ request.csp_nonce }}">
+  (function(){
+    var d=document.getElementById('cr-dock'), t=document.getElementById('cr-docktab'), x=document.getElementById('cr-dockx'); if(!d||!t||!x) return;
+    var cerrado=window.innerWidth<720; try{ var g=sessionStorage.getItem('cr-dock'); if(g==='0') cerrado=true; else if(g==='1') cerrado=false; }catch(e){}
+    function pon(c, guardar){ d.hidden=c; t.hidden=!c; if(guardar){ try{ sessionStorage.setItem('cr-dock', c?'0':'1'); }catch(e){} } }
+    pon(cerrado, false);
+    x.addEventListener('click', function(){ pon(true, true); });
+    t.addEventListener('click', function(){ pon(false, true); });
+  })();
+</script>
+{% endif %}
+{% endif %}
+<a href="https://wa.me/5493517445271?text=Hola%2C%20escribo%20desde%20el%20portal%20de%20aprobaci%C3%B3n" target="_blank" rel="noopener" class="cr-chat" aria-label="¿Hablamos? Escríbenos por WhatsApp">
+    <span class="cr-chatorb" aria-hidden="true"><img src="{% static 'img/cronopios-weebo.webp' %}" alt=""></span>
+    <span class="cr-chatlbl">¿Hablamos?</span>
+</a>
