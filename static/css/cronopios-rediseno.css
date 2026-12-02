@@ -262,4 +262,4 @@ html[data-tema="claro"] .cr-hud.t-azul { background-image:linear-gradient(160deg
 html[data-tema="claro"] .cr-hud.t-verde { background-image:linear-gradient(160deg,var(--cr-tinte-verde),transparent 70%); }
 .cr-pilltag.on { background:var(--cr-boton-bg); color:var(--cr-boton-txt); border-color:transparent; }
 .cr-nombre-cliente { white-space:nowrap; }
-html[data-tema="claro"] .cr-pieza .bgblur { opacity:.16; }
+html[data-tema="claro"] .cr-pieza .bgblur { opacity:.28; }
