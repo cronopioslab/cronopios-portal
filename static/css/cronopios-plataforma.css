@@ -1,0 +1,133 @@
+/* Plataforma interna de la agencia con la paleta Cronopios.
+   Oscuro por defecto; claro como opción (<html data-tema="claro">). Barra lateral a la izquierda.
+   Se carga DESPUÉS de dist/styles.css, cronopios-2026.css, cronopios-rediseno.css y cronopios-paleta.css.
+   Mismo truco que el portal del cliente: se redefinen las variables del sistema (--primary, --surface-*, --border, --text-*)
+   y se llevan a la paleta los colores fijos de Tailwind (blanco, grises «stone», naranja, estados). Solo cambian colores. */
+
+/* ---------- Variables del sistema ---------- */
+html[data-tema="oscuro"] {
+  color-scheme:dark;
+  --surface-page:#030A14; --surface-0:#08131F; --surface-1:#0A1A2B; --surface-2:#0F2236; --surface-3:#16304A;
+  --border:#132235; --border-hover:#1D3A40;
+  --text-primary:#E6F0F8; --text-secondary:#B9CCDD; --text-tertiary:#8DA5BA; --text-ghost:#58728A; --text-inverse:#070B16;
+  --primary:#A383D0; --primary-hover:#B79BE0; --primary-soft:rgba(163,131,208,.14); --primary-muted:rgba(163,131,208,.28); --primary-ring:rgba(92,159,197,.45);
+  --brand-primary:#A383D0; --brand-primary-hover:#B79BE0;
+  --brand-50:#1E1536; --brand-100:#281446; --brand-200:#3B2F5A; --brand-300:#523D75; --brand-400:#684C90; --brand-500:#8F6EBD; --brand-600:#A383D0; --brand-700:#C8A0FF; --brand-800:#D8BDFF; --brand-900:#E8DAFF;
+  --shadow-primary:0 4px 14px rgba(163,131,208,.30);
+  --shadow-xs:0 1px 2px rgba(0,0,0,.35); --shadow-sm:0 1px 3px rgba(0,0,0,.45); --shadow-md:0 4px 8px rgba(0,0,0,.45); --shadow-lg:0 10px 24px rgba(0,0,0,.5); --shadow-xl:0 20px 40px rgba(0,0,0,.55);
+  --success-500:#2BFF88; --success-50:rgba(43,255,136,.12); --success-700:#2BFF88;
+  --warning-500:#FFC53D; --warning-50:rgba(255,197,61,.13); --warning-700:#FFC53D;
+  --error-500:#FF5C6C; --error-50:rgba(255,92,108,.13); --error-700:#FF8A96;
+  --info-500:#5C9FC5; --info-50:rgba(92,159,197,.14); --info-700:#7DD3FC;
+  --accent-teal:#5C9FC5; --accent-teal-soft:rgba(92,159,197,.14); --accent-sky:#7DD3FC; --accent-sky-soft:rgba(125,211,252,.12);
+  --accent-rose:#FF5C6C; --accent-rose-soft:rgba(255,92,108,.13); --accent-amber:#FFC53D; --accent-amber-soft:rgba(255,197,61,.13);
+  --accent-indigo:#A383D0; --accent-indigo-soft:rgba(163,131,208,.14); --accent-emerald:#2BFF88; --accent-emerald-soft:rgba(43,255,136,.12);
+  --color-illustration-border:#132235; --color-illustration-card:#08131F; --color-illustration-element:#16304A; --color-illustration-secondary-element:#0F2236; --color-illustration-accent:#A383D0;
+  --cr-on-warn:#FFC53D;
+  --neutral-50:#0A1A2B; --neutral-100:#0F2236; --neutral-200:#16304A; --neutral-300:#1D3A40; --neutral-400:#58728A; --neutral-500:#8DA5BA; --neutral-600:#B9CCDD; --neutral-700:#CFDDEA; --neutral-800:#E1EBF4; --neutral-900:#E6F0F8;
+}
+html[data-tema="claro"] {
+  color-scheme:light;
+  --surface-page:#F4F4F1; --surface-0:#FBFBF9; --surface-1:#F7F7F4; --surface-2:#EEEEEA; --surface-3:#E4E4DE;
+  --border:#DEDED8; --border-hover:#C8C8C1;
+  --text-primary:#1C1917; --text-secondary:#3D3935; --text-tertiary:#57534E; --text-ghost:#6F6A63; --text-inverse:#FFFFFF;
+  --primary:#5B3FA0; --primary-hover:#4A3187; --primary-soft:#EFE9FA; --primary-muted:#DCD0F4; --primary-ring:rgba(31,95,153,.35);
+  --brand-primary:#5B3FA0; --brand-primary-hover:#4A3187;
+  --brand-50:#F4F0FB; --brand-100:#EFE9FA; --brand-200:#DCD0F4; --brand-300:#C4B1EA; --brand-400:#9E85D6; --brand-500:#7A5CBE; --brand-600:#5B3FA0; --brand-700:#4A3187; --brand-800:#3A2570; --brand-900:#2A1A55;
+  --shadow-primary:0 4px 14px rgba(91,63,160,.25);
+  --shadow-xs:0 1px 2px rgba(28,25,23,.05); --shadow-sm:0 1px 3px rgba(28,25,23,.08); --shadow-md:0 4px 8px rgba(28,25,23,.07); --shadow-lg:0 10px 24px rgba(28,25,23,.10); --shadow-xl:0 20px 40px rgba(28,25,23,.12);
+  --success-500:#0C7655; --success-50:#E4F4EC; --success-700:#095A41;
+  --warning-500:#8F5B00; --warning-50:#FBF3E0; --warning-700:#6E4500;
+  --error-500:#C62833; --error-50:#FCEBEC; --error-700:#9F1D26;
+  --info-500:#1F5F99; --info-50:#E6F2FA; --info-700:#174A78;
+  --accent-teal:#1F5F99; --accent-teal-soft:#E6F2FA; --accent-sky:#1F5F99; --accent-sky-soft:#E6F2FA;
+  --accent-rose:#C62833; --accent-rose-soft:#FCEBEC; --accent-amber:#8F5B00; --accent-amber-soft:#FBF3E0;
+  --accent-indigo:#5B3FA0; --accent-indigo-soft:#EFE9FA; --accent-emerald:#0C7655; --accent-emerald-soft:#E4F4EC;
+  --color-illustration-border:#DEDED8; --color-illustration-card:#FBFBF9; --color-illustration-element:#E4E4DE; --color-illustration-secondary-element:#EEEEEA; --color-illustration-accent:#5B3FA0;
+  --cr-on-warn:#8F5B00;
+  --neutral-50:#F7F7F4; --neutral-100:#EEEEEA; --neutral-200:#E4E4DE; --neutral-300:#C8C8C1; --neutral-400:#8C867F; --neutral-500:#6F6A63; --neutral-600:#57534E; --neutral-700:#3D3935; --neutral-800:#292524; --neutral-900:#1C1917;
+}
+
+body.cr-app { background:var(--cr-page) !important; background-attachment:fixed !important; color:var(--text-primary); font-weight:300; -webkit-font-smoothing:antialiased; }
+body.cr-app h1, body.cr-app h2, body.cr-app h3 { font-family:var(--cr-display); }
+body.cr-app ::selection { background:var(--cr-acc-violeta); color:var(--text-inverse); }
+body.cr-app a:focus-visible, body.cr-app button:focus-visible { outline:2px solid var(--cr-acc-azul); outline-offset:2px; }
+/* Contenedor principal: transparente sobre el fondo de la paleta */
+body.cr-app .min-h-screen { background:transparent; }
+
+/* ---------- Barra lateral (a la izquierda): vidrio, marca en texto y pestaña activa en violeta-azul ---------- */
+body.cr-app aside.fixed { background:var(--cr-glass); border-right:1px solid var(--border); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+@media (min-width:1024px) { body.cr-app aside.fixed { background:var(--cr-glass); } }
+.cr-side-brand { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:16px 16px 10px; border-bottom:1px solid var(--border); }
+.sidebar-collapsed .cr-side-brand, html.sidebar-is-collapsed .cr-side-brand { display:none; }
+body.cr-app .sidebar-nav-item { border-radius:999px; font-family:var(--cr-mono); font-size:.6875rem; letter-spacing:.1em; text-transform:uppercase; font-weight:700; color:var(--text-tertiary); padding:9px 12px; }
+body.cr-app .sidebar-nav-item:hover { background:color-mix(in srgb,var(--cr-acc-violeta) 14%,transparent); color:var(--text-primary); }
+body.cr-app .sidebar-nav-item.active { background:var(--cr-boton-bg); color:var(--cr-boton-txt); box-shadow:0 0 18px color-mix(in srgb,var(--cr-acc-violeta) 30%,transparent); }
+body.cr-app .sidebar-section-label { font-family:var(--cr-mono); letter-spacing:.14em; color:var(--text-ghost); }
+body.cr-app .sidebar-badge { background:var(--surface-2); color:var(--text-secondary); font-family:var(--cr-mono); }
+body.cr-app .sidebar-nav-item.active .sidebar-badge { background:rgba(255,255,255,.28); color:inherit; }
+body.cr-app .sidebar-logo-mark { background:var(--cr-boton-bg); color:var(--cr-boton-txt); }
+body.cr-app img.sidebar-logo-mark { background:transparent; }
+body.cr-app .sidebar-ws-btn:hover, body.cr-app .hover\:bg-black\/\[0\.04\]:hover { background:color-mix(in srgb,var(--cr-acc-violeta) 10%,transparent); }
+
+/* ---------- Colores fijos de Tailwind llevados a la paleta ---------- */
+body.cr-app .bg-white { background-color:var(--surface-0); }
+body.cr-app .bg-white\/90 { background-color:color-mix(in srgb,var(--surface-0) 90%,transparent); }
+body.cr-app .hover\:bg-white:hover { background-color:var(--surface-1); }
+body.cr-app .bg-stone-50 { background-color:var(--surface-1); } body.cr-app .bg-stone-100 { background-color:var(--surface-2); }
+body.cr-app .bg-stone-200 { background-color:var(--surface-3); } body.cr-app .bg-stone-300 { background-color:var(--border-hover); }
+body.cr-app .hover\:bg-stone-50:hover, body.cr-app .hover\:bg-stone-100:hover { background-color:var(--surface-2); }
+body.cr-app .hover\:bg-stone-200:hover { background-color:var(--surface-3); }
+body.cr-app .bg-stone-900 { background-color:var(--surface-3); color:var(--text-primary); }
+html[data-tema="claro"] body.cr-app .bg-stone-900 { background-color:#1C1917; color:#fff; }
+body.cr-app .border-stone-100, body.cr-app .border-stone-200, body.cr-app .border-stone-200\/70 { border-color:var(--border); }
+body.cr-app .border-stone-300, body.cr-app .hover\:border-stone-300:hover { border-color:var(--border-hover); }
+body.cr-app .ring-stone-200 { --tw-ring-color:var(--border); }
+body.cr-app .divide-stone-100 > :not([hidden]) ~ :not([hidden]), body.cr-app .divide-stone-200 > :not([hidden]) ~ :not([hidden]) { border-color:var(--border); }
+body.cr-app .text-stone-900, body.cr-app .text-stone-800, body.cr-app .text-gray-900, body.cr-app .hover\:text-stone-900:hover, body.cr-app .hover\:text-stone-800:hover { color:var(--text-primary); }
+body.cr-app .text-stone-700, body.cr-app .hover\:text-stone-700:hover { color:var(--text-secondary); }
+body.cr-app .text-stone-600, body.cr-app .hover\:text-stone-600:hover { color:var(--text-secondary); }
+body.cr-app .text-stone-500, body.cr-app .text-stone-400 { color:var(--text-tertiary); }
+body.cr-app .text-stone-300 { color:var(--text-ghost); }
+
+/* Naranja de BrightBean -> violeta de Cronopios */
+body.cr-app .bg-orange-50, body.cr-app .hover\:bg-orange-50:hover { background-color:var(--primary-soft); }
+body.cr-app .bg-orange-100, body.cr-app .hover\:bg-orange-100:hover { background-color:var(--primary-muted); }
+body.cr-app .bg-orange-500 { background:var(--cr-boton-bg); color:var(--cr-boton-txt); }
+body.cr-app .bg-orange-500.text-white, body.cr-app .bg-orange-500 .text-white { color:var(--cr-boton-txt); }
+body.cr-app .hover\:bg-orange-600:hover { filter:brightness(1.08); background:var(--cr-boton-bg); }
+body.cr-app .text-orange-500, body.cr-app .text-orange-600, body.cr-app .hover\:text-orange-600:hover { color:var(--brand-600); }
+body.cr-app .text-orange-700, body.cr-app .hover\:text-orange-700:hover { color:var(--brand-700); }
+body.cr-app .border-orange-200 { border-color:var(--brand-200); } body.cr-app .border-orange-300, body.cr-app .hover\:border-orange-300:hover { border-color:var(--brand-300); }
+body.cr-app .border-orange-400, body.cr-app .hover\:border-orange-400:hover, body.cr-app .focus\:border-orange-400:focus { border-color:var(--brand-400); }
+body.cr-app .border-orange-500, body.cr-app .focus\:border-orange-500:focus { border-color:var(--primary); }
+body.cr-app .focus\:ring-orange-100:focus, body.cr-app .focus\:ring-orange-200:focus { --tw-ring-color:var(--primary-ring); }
+
+/* Estados: rojo, amarillo y verde solo para estados */
+body.cr-app .bg-red-50, body.cr-app .hover\:bg-red-50:hover { background-color:var(--error-50); }
+body.cr-app .bg-amber-50 { background-color:var(--warning-50); } body.cr-app .bg-amber-100 { background-color:color-mix(in srgb,var(--warning-500) 22%,transparent); }
+body.cr-app .bg-green-50 { background-color:var(--success-50); } body.cr-app .bg-blue-50 { background-color:var(--info-50); } body.cr-app .bg-indigo-50 { background-color:var(--accent-indigo-soft); }
+body.cr-app .text-red-400, body.cr-app .text-red-500, body.cr-app .text-red-600, body.cr-app .hover\:text-red-500:hover { color:var(--error-500); }
+body.cr-app .text-red-700, body.cr-app .text-red-800 { color:var(--error-700); }
+body.cr-app .text-amber-600, body.cr-app .text-amber-700, body.cr-app .text-amber-800 { color:var(--warning-700); }
+body.cr-app .text-green-600, body.cr-app .text-green-700 { color:var(--success-700); }
+body.cr-app .text-blue-700 { color:var(--info-700); } body.cr-app .text-indigo-600 { color:var(--accent-indigo); }
+body.cr-app .border-amber-200 { border-color:color-mix(in srgb,var(--warning-500) 35%,var(--border)); }
+body.cr-app .border-red-200 { border-color:color-mix(in srgb,var(--error-500) 35%,var(--border)); }
+body.cr-app .border-green-200 { border-color:color-mix(in srgb,var(--success-500) 35%,var(--border)); }
+body.cr-app .bg-red-500 { background-color:var(--error-500); color:var(--text-inverse); } body.cr-app .hover\:bg-red-600:hover { filter:brightness(1.1); background-color:var(--error-500); }
+body.cr-app .bg-emerald-500, body.cr-app .hover\:bg-emerald-600:hover { background-color:var(--success-500); }
+
+/* ---------- Formularios ---------- */
+body.cr-app input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]):not([type=submit]):not([type=button]),
+body.cr-app select, body.cr-app textarea { background-color:var(--surface-1); color:var(--text-primary); border-color:var(--border-hover); }
+body.cr-app input::placeholder, body.cr-app textarea::placeholder { color:var(--text-ghost); opacity:1; }
+body.cr-app input:focus, body.cr-app select:focus, body.cr-app textarea:focus { border-color:var(--primary); box-shadow:0 0 0 3px var(--primary-ring); outline:none; }
+body.cr-app .btn-brand { background:var(--cr-boton-bg); color:var(--cr-boton-txt); box-shadow:var(--shadow-primary); }
+body.cr-app .btn-brand:hover { background:var(--cr-boton-bg); filter:brightness(1.08); box-shadow:var(--shadow-primary); }
+body.cr-app .auth-bg { background-color:var(--surface-page); background-image:var(--cr-page); }
+
+/* Marca en texto y botón luna/sol de la barra lateral */
+.cr-side-brand .cr-wordmark b { font-size:17px; }
+.cr-side-brand .cr-wordmark i { font-size:9px; }
+.cr-side-brand .cr-tema { width:34px; height:34px; }
