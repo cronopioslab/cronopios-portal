@@ -186,7 +186,7 @@ def _dimensiones(ws, fuente, metrica, desde, hasta) -> list[str]:
 
 
 def _conversiones(ws, con: ConexionMetricas, fin: dt.date) -> Fila:
-    fila = _fila_simple(ws, GA4, "key_events", "Conversiones (eventos clave en total)", fin)
+    fila = _fila_simple(ws, GA4, "key_events", "Acciones clave en el sitio (eventos clave en total)", fin)
     if fila.estado == "sin_datos" and con.ga4_aviso:
         fila.nota = "No se pudieron leer las conversiones: " + con.ga4_aviso
     return fila

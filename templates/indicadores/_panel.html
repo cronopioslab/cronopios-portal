@@ -94,7 +94,7 @@
     <b>Lectura:</b> {% if panel.conexion.activo %}activa{% else %}apagada{% endif %}
     {% if panel.conexion.ga4_ultima_lectura %} · GA4 leído el {{ panel.conexion.ga4_ultima_lectura|date:"d/m H:i" }}{% endif %}
     {% if panel.conexion.gsc_ultima_lectura %} · Search Console leído el {{ panel.conexion.gsc_ultima_lectura|date:"d/m H:i" }}{% endif %}
-    {% if panel.conexion.ga4_aviso %}<br><b style="color:var(--amarillo);">Aviso de GA4:</b> {{ panel.conexion.ga4_aviso }} Lo demás se guardó; las conversiones quedan sin dato.{% endif %}
+    {% if panel.conexion.ga4_aviso %}<br><b style="color:var(--amarillo);">Aviso de GA4:</b> {{ panel.conexion.ga4_aviso }} Lo demás se guardó; las acciones clave quedan sin dato.{% endif %}
     {% if panel.conexion.ga4_error %}<br><b style="color:var(--rojo);">GA4 con error:</b> {{ panel.conexion.ga4_error }}{% endif %}
     {% if panel.conexion.gsc_error %}<br><b style="color:var(--rojo);">Search Console con error:</b> {{ panel.conexion.gsc_error }}{% endif %}
   </p>
@@ -142,7 +142,8 @@
 
   <div class="bbd-tres">
     <section class="bbd-card" aria-labelledby="t-embudo">
-      <h2 class="bbd-h2" id="t-embudo">Embudo de conversión <small>{{ panel.dias }} días</small></h2>
+      <h2 class="bbd-h2" id="t-embudo">Embudo en el sitio web <small>{{ panel.dias }} días</small></h2>
+      <p class="bbd-nota">Llega hasta las acciones que ocurren en la web. Lo que sigue (contactos y ventas) se mide aparte, en el CRM.</p>
       <div class="bbd-emb">
         {% for e in panel.embudo %}
         <div>

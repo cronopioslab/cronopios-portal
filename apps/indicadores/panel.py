@@ -40,7 +40,7 @@ KPIS = [
         "engaged_sessions",
         "sessions",
     ),
-    (GA4, "key_events", "Conversiones", "suma", "entero", "sube", "key_events", None, None),
+    (GA4, "key_events", "Acciones clave en el sitio", "suma", "entero", "sube", "key_events", None, None),
     (GSC, "clicks", "Clics en Google", "suma", "entero", "sube", "clicks", None, None),
     (GSC, "impressions", "Impresiones en Google", "suma", "entero", "sube", "impressions", None, None),
     (GSC, "ctr", "CTR", "ratio", "porcentaje", "sube", "ctr", "clicks", "impressions"),
