@@ -444,6 +444,8 @@ def construir_panel(ws, dias: int = PERIODO_INICIAL, hoy: dt.date | None = None,
     panel.ga4_lista, panel.gsc_lista = con.ga4_lista, con.gsc_lista
     for spec in KPIS:
         fuente = spec[0]
+        if not interno and spec[1] == "key_events":
+            continue  # las acciones clave son de uso interno: ventas y contactos se miden en el CRM
         if (fuente == GA4 and not con.ga4_lista) or (fuente == GSC and not con.gsc_lista):
             continue
         k = _kpi(ws, spec, fin_de_fuente(con, fuente, hoy), dias, por_clave)

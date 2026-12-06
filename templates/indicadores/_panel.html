@@ -141,6 +141,7 @@
   </div>
 
   <div class="bbd-tres">
+    {% if interno %}
     <section class="bbd-card" aria-labelledby="t-embudo">
       <h2 class="bbd-h2" id="t-embudo">Embudo en el sitio web <small>{{ panel.dias }} días</small></h2>
       <p class="bbd-nota">Llega hasta las acciones que ocurren en la web. Lo que sigue (contactos y ventas) se mide aparte, en el CRM.</p>
@@ -155,6 +156,7 @@
       </div>
       <p class="bbd-nota">Los pasos después de «Sesiones» cuentan eventos de GA4, no personas.</p>
     </section>
+    {% endif %}
     <section class="bbd-card" aria-labelledby="t-exp">
       <h2 class="bbd-h2" id="t-exp">Experimentos activos</h2>
       {% if panel.experimentos %}
