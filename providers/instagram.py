@@ -93,6 +93,7 @@ INSTAGRAM_MEDIA_FIELDS = [
 # Polling settings for container status checks
 CONTAINER_POLL_INTERVAL = 2  # seconds
 CONTAINER_POLL_TIMEOUT = 120  # seconds
+CONTAINER_VIDEO_POLL_TIMEOUT = 600  # seconds: reels and story videos process slowly
 
 
 class InstagramProvider(SocialProvider):
@@ -369,8 +370,10 @@ class InstagramProvider(SocialProvider):
         # Step 1: create container
         container_id = self._create_container(access_token, ig_user_id, payload)
 
-        # Step 2: wait for container to be ready
-        self._wait_for_container(access_token, container_id)
+        # Step 2: wait for container to be ready (a video takes far longer to process)
+        self._wait_for_container(
+            access_token, container_id, timeout=CONTAINER_VIDEO_POLL_TIMEOUT if is_video else None
+        )
 
         # Step 3: publish
         return self._publish_container(access_token, ig_user_id, container_id)
@@ -423,7 +426,7 @@ class InstagramProvider(SocialProvider):
             )
         return container_id
 
-    def _wait_for_container(self, access_token: str, container_id: str) -> None:
+    def _wait_for_container(self, access_token: str, container_id: str, timeout: float | None = None) -> None:
         """Poll container status until FINISHED or error."""
 
         def finished() -> bool:
@@ -445,7 +448,7 @@ class InstagramProvider(SocialProvider):
 
         self._poll_until(
             finished,
-            deadline=time.monotonic() + CONTAINER_POLL_TIMEOUT,
+            deadline=time.monotonic() + (timeout or CONTAINER_POLL_TIMEOUT),
             interval=CONTAINER_POLL_INTERVAL,
             on_timeout=lambda: PublishError("Instagram container processing timed out", platform=self.platform_name),
         )

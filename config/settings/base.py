@@ -34,7 +34,7 @@ COMPOSIO_LINKEDIN_VERSION = env("COMPOSIO_LINKEDIN_VERSION", default="20261119_0
 LINKEDIN_AUTO_MAX_ATRASO_HORAS = env.int("LINKEDIN_AUTO_MAX_ATRASO_HORAS", default=24)
 # Cronopios: automatic Instagram/Facebook publishing reuses BrightBean's own
 # Meta providers (the token comes from the account connected in the app).
-META_AUTO_MAX_ATRASO_HORAS = env.int("META_AUTO_MAX_ATRASO_HORAS", default=24)
+META_AUTO_MAX_ATRASO_HORAS = env.int("META_AUTO_MAX_ATRASO_HORAS", default=2)
 # Soft cap of automatic posts per workspace and network per 24 h (Instagram allows 50).
 META_AUTO_MAX_POR_DIA = env.int("META_AUTO_MAX_POR_DIA", default=25)
 # Cronopios: métricas de GA4 y Search Console vía Composio (el mismo COMPOSIO_API_KEY).

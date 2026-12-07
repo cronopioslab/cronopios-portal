@@ -218,3 +218,27 @@ class PublicacionMeta(models.Model):
 
     def __str__(self):
         return f"PublicacionMeta({self.platform_post_id}, {self.estado})"
+
+
+class AvisoMeta(models.Model):
+    """Cronopios: one e-mail to the agency about a client-approved piece that Meta
+    publishing did NOT take (approved too late, or it needs a hand). The unique key
+    (piece, kind, approval entry) means the 5-minute timer warns once per approval:
+    a re-approval after an edit is a new entry and may warn again."""
+
+    class Tipo(models.TextChoices):
+        TARDE = "tarde", "Aprobada tarde"
+        MANUAL = "manual", "Queda a mano"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    platform_post = models.ForeignKey("composer.PlatformPost", on_delete=models.CASCADE, related_name="avisos_meta")
+    tipo = models.CharField(max_length=10, choices=Tipo.choices)
+    aprobacion_id = models.UUIDField()
+    detalle = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "client_portal_aviso_meta"
+        constraints = [
+            models.UniqueConstraint(fields=["platform_post", "tipo", "aprobacion_id"], name="uniq_aviso_meta"),
+        ]

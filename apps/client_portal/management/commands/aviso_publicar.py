@@ -68,7 +68,10 @@ def nota_meta(pp, ahora=None):
     motivo = motivo_manual_meta(pp, conexion)
     if motivo:
         return False, f"Nota: no se publica sola en {nombre} porque {motivo}."
-    if (ahora - momento_publicacion(pp)).total_seconds() > 3600:
+    atraso_h = (ahora - momento_publicacion(pp)).total_seconds() / 3600
+    if atraso_h > getattr(settings, "META_AUTO_MAX_ATRASO_HORAS", 2):
+        return False, f"Nota: pasaron más de {getattr(settings, 'META_AUTO_MAX_ATRASO_HORAS', 2)} horas de la hora propuesta, así que no se publica sola en {nombre}: pide una hora nueva."
+    if atraso_h > 1:
         return False, f"Nota: debió publicarse sola en {nombre} y sigue pendiente (hace más de 1 hora). Revisa el aviso de errores."
     return True, ""
 
