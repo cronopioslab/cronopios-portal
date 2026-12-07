@@ -197,13 +197,15 @@ def _pending_client_post_count(workspace):
     )
 
 
-def send_review_email(workspace, client_user, *, reminder=False):
+def send_review_email(workspace, client_user, *, reminder=False, raise_on_error=False):
     """Email a client their portal link and how many pieces await them.
 
     Reuses the client's current link while it has at least
     ``REVIEW_LINK_MIN_REMAINING`` left, so older emails keep working; otherwise
     issues a new one and expires the previous links once the email has left.
-    Returns True when an email was sent.
+    Returns True when an email was sent. A failed send returns False, or raises
+    when ``raise_on_error`` (the background task uses it so the failure is retried
+    and reported instead of being swallowed).
     """
     pending = _pending_client_post_count(workspace)
     if pending == 0:
@@ -253,6 +255,8 @@ def send_review_email(workspace, client_user, *, reminder=False):
         logger.exception("Failed to send review email to %s", client_user.email)
         if created:
             MagicLinkToken.objects.filter(pk=token.pk).delete()
+        if raise_on_error:
+            raise
         return False
 
     if created:

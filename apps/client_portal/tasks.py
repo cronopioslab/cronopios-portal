@@ -27,7 +27,45 @@ def send_client_review_email(workspace_id, user_id, reminder=False):
     user = get_user_model().objects.filter(id=user_id).first()
     if workspace is None or user is None:
         return
-    send_review_email(workspace, user, reminder=reminder)
+    try:
+        send_review_email(workspace, user, reminder=reminder, raise_on_error=True)
+    except Exception as exc:
+        _avisar_fallo_de_revision(workspace, user, exc)
+        # Re-raise: django-background-tasks keeps the task and retries it with a
+        # growing delay (6 s, 21 s, 86 s, ...), so a failed send is never lost.
+        raise
+
+
+def _avisar_fallo_de_revision(workspace, user, exc):
+    """Tell the agency owners (once an hour per client) that a review email did not
+    go out and is being retried. Never raises: the SMTP that failed may fail again."""
+    from django.conf import settings
+    from django.core.cache import cache
+    from django.core.mail import EmailMessage
+
+    from apps.members.models import OrgMembership
+
+    try:
+        if not cache.add(f"revision-fallo:{workspace.id}:{user.id}", 1, 3600):
+            return
+        owners = list(
+            OrgMembership.objects.filter(organization=workspace.organization, org_role="owner").values_list(
+                "user__email", flat=True
+            )
+        )
+        if not owners:
+            return
+        EmailMessage(
+            subject=f"No salió el correo de revisión de {workspace.name}",
+            body=(
+                f"El correo de «piezas para revisar» a {user.display_name} ({workspace.name}) no se pudo enviar.\n"
+                "Se reintenta solo, cada vez con más espera. Mientras tanto el cliente no sabe que tiene piezas.\n\n"
+                f"Error: {exc}\n"
+            ),
+            to=owners,
+        ).send(fail_silently=True)
+    except Exception:
+        logger.exception("No se pudo avisar del fallo del correo de revisión de %s", workspace.id)
 
 
 def queue_client_review_email(workspace, client_user, *, reminder=False):

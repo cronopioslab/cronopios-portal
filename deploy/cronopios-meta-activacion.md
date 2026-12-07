@@ -143,6 +143,21 @@ Para deshacer una publicación de prueba: borrarla desde Instagram o Facebook.
 - Si el temporizador estuviera caído, una pieza vencida hace más de 1 h aparece en el
   aviso de las 8:00 con la nota «debió publicarse sola y sigue pendiente».
 
+## 4b. Regla de despliegue: no reiniciar con correos de revisión en cola
+
+El servidor se actualiza solo desde `cronopios/portal-es` cada 10 minutos y reinicia el worker.
+**No empujar a esa rama mientras haya correos de revisión en cola ni aprobaciones de la última
+media hora** (el correo sale 15 minutos después de la última aprobación). Comprobar:
+
+```bash
+$C exec -T app python manage.py shell -c "from background_task.models import Task; print(Task.objects.filter(task_name__icontains='review').count())"
+```
+
+Debe dar 0. `cronopios-update` ya pospone la actualización mientras haya tareas
+`send_client_review_email` recientes (`--force` la hace igual). Después de desplegar, confirmar que
+cada espacio con piezas en `pending_client` tiene su correo enviado o su tarea en cola. Si el envío
+falla, la tarea se reintenta sola y llega un aviso a las dueñas.
+
 ## 5. Apagar / revertir
 
 - Un cliente y una red: `$C conectar_meta --espacio "..." --red instagram --auto-publicar no`.

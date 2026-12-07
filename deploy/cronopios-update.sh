@@ -14,6 +14,18 @@ main() {
   if [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$branch")" ] && [ "${1:-}" != "--force" ]; then
     exit 0
   fi
+  # Do not restart the worker while a review email is still waiting in its queue:
+  # a restart during the window can lose it and the client never hears about the
+  # pieces. Only fresh tasks count (a task stuck retrying must not block updates
+  # forever) and --force skips the check. If the check itself fails, update anyway.
+  if [ "${1:-}" != "--force" ]; then
+    local pend=""
+    pend="$($COMPOSE exec -T app python manage.py shell -c "from background_task.models import Task; print(Task.objects.filter(task_name='apps.client_portal.tasks.send_client_review_email', failed_at__isnull=True, attempts__lt=4).count())" 2>/dev/null | tail -1 || true)"
+    if [ "${pend:-0}" -gt 0 ] 2>/dev/null; then
+      echo "== $(date -u) actualización pospuesta: hay $pend correo(s) de revisión en cola"
+      exit 0
+    fi
+  fi
   echo "== $(date -u) actualizando a $(git rev-parse --short "origin/$branch")"
   git reset -q --hard "origin/$branch"
   install -m 0755 deploy/cronopios-cliente.sh /usr/local/bin/cronopios-cliente
