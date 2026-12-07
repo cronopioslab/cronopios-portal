@@ -8,9 +8,11 @@ safety gate around them: the client-approval rule, the per-client switch, the
 single "publishing" mark and the no-retry policy, shared with LinkedIn through
 ``apps.client_portal.linkedin``.
 
-Scope: Instagram images, carousels of images and REELS; Facebook text / link /
-photos. Stories, Facebook video and anything that does not pass the checks below
-fall back to the manual flow, with the reason shown in the 08:00 email.
+Scope: Instagram images, carousels of images, REELS and STORIES (one image or
+one video per story); Facebook text / link / photos. Facebook video and anything
+that does not pass the checks below fall back to the manual flow, with the reason
+shown in the 08:00 email. Native story stickers (poll, questions) cannot be set
+through the API, so a story whose notes ask for one stays manual.
 """
 
 import logging
@@ -40,7 +42,6 @@ FB_MAX_TEXTO = 63206
 FB_MAX_BYTES = 4 * MB
 FB_MAX_FOTOS = 10  # providers.facebook.FACEBOOK_MAX_ATTACHED_MEDIA
 TIPOS_MANUALES_FB = {"reel", "story", "video", "short"}
-TIPOS_MANUALES_IG = {"story"}
 EXT_MIME = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png"}
 
 # Reels / stories. Deliberately on the conservative side of what Meta documents:
@@ -48,8 +49,12 @@ EXT_MIME = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png"}
 VERTICAL_MIN, VERTICAL_MAX = 0.5, 0.6  # width / height; 9:16 = 0.5625
 REEL_MAX_BYTES = 300 * MB
 REEL_SEG_MIN, REEL_SEG_MAX = 3, 90
+STORY_VIDEO_MAX_BYTES = 100 * MB
+STORY_SEG_MIN, STORY_SEG_MAX = 3, 60
 MIMES_VIDEO = {"video/mp4": "MP4", "video/quicktime": "MOV"}
 EXT_VIDEO = {"mp4": "video/mp4", "mov": "video/quicktime"}
+# Instructions for native stickers live in the piece's internal notes.
+STICKER = re.compile(r"sticker|encuesta|caja de preguntas|cuenta regresiva|quiz", re.I)
 
 
 def es_canal_meta_de_validacion(account) -> bool:
@@ -62,8 +67,9 @@ def _mime(asset) -> str:
     return EXT_MIME.get(asset.file_extension, "")
 
 
-def _problema_de_imagen(asset, red) -> str:
-    """Why one image cannot be sent as-is to ``red`` ("" = fine)."""
+def _problema_de_imagen(asset, red, vertical=False) -> str:
+    """Why one image cannot be sent as-is to ``red`` ("" = fine). ``vertical``:
+    a story image, which must be 9:16 instead of the feed's 4:5 - 1,91:1."""
     mime = _mime(asset)
     nombre = f"«{asset.filename}»"
     if red == "instagram":
@@ -73,6 +79,8 @@ def _problema_de_imagen(asset, red) -> str:
             return f"{nombre} pesa más de 8 MB, el máximo de Instagram"
         if not (asset.width and asset.height):
             return f"no se pudo comprobar la proporción de {nombre}"
+        if vertical:
+            return _problema_de_vertical(asset)
         ratio = asset.width / asset.height
         if not (IG_RATIO_MIN <= ratio <= IG_RATIO_MAX):
             return f"la proporción de {nombre} no está entre 4:5 y 1,91:1"
@@ -91,14 +99,15 @@ def _mime_video(asset) -> str:
 
 
 def formato_instagram(pp, medios) -> str:
-    """"reel", "carrusel" or "imagen" ("" = nothing to publish).
+    """"reel", "story", "carrusel" or "imagen" ("" = nothing to publish).
 
-    The piece says it is a reel with ``platform_extra["post_type"]``; without it,
-    one video is a reel (Instagram has no feed video) and images are a feed image
-    or carousel.
+    The piece says what it is with ``platform_extra["post_type"]`` ("reel" /
+    "story"); without it, one video is a reel (Instagram has no feed video) and
+    images are a feed image or carousel.
     """
-    if (pp.platform_extra or {}).get("post_type") == "reel":
-        return "reel"
+    pista = (pp.platform_extra or {}).get("post_type")
+    if pista in ("reel", "story"):
+        return pista
     if any(a.media_type == "video" for a in medios):
         return "reel"
     if not medios:
@@ -121,35 +130,60 @@ def puntos_pendientes(pp) -> list[str]:
     return [ln.strip() for ln in texto.splitlines() if marcadores.search(ln)]
 
 
-def _problema_de_video(asset) -> str:
-    """Why one video cannot be sent as a reel ("" = fine)."""
+def _problema_de_video(asset, formato) -> str:
+    """Why one video cannot be sent as a reel / story ("" = fine)."""
     nombre = f"«{asset.filename}»"
-    if _mime_video(asset) != "video/mp4":
+    es_reel = formato == "reel"
+    if not _mime_video(asset):
+        return f"{nombre} no es MP4 ni MOV"
+    if es_reel and _mime_video(asset) != "video/mp4":
         return f"{nombre} no es MP4 (los reels se publican solos en MP4)"
-    if asset.file_size and asset.file_size > REEL_MAX_BYTES:
-        return f"{nombre} pesa más de {REEL_MAX_BYTES // MB} MB, el máximo del reel"
+    tope = REEL_MAX_BYTES if es_reel else STORY_VIDEO_MAX_BYTES
+    if asset.file_size and asset.file_size > tope:
+        return f"{nombre} pesa más de {tope // MB} MB, el máximo {'del reel' if es_reel else 'de una historia'}"
+    seg_min, seg_max = (REEL_SEG_MIN, REEL_SEG_MAX) if es_reel else (STORY_SEG_MIN, STORY_SEG_MAX)
     if not asset.duration:
         return f"no se pudo comprobar la duración de {nombre}"
-    if not (REEL_SEG_MIN <= asset.duration <= REEL_SEG_MAX):
-        return f"{nombre} dura {asset.duration:.0f} s y el reel admite de {REEL_SEG_MIN} a {REEL_SEG_MAX} s"
+    if not (seg_min <= asset.duration <= seg_max):
+        return f"{nombre} dura {asset.duration:.0f} s y {'el reel' if es_reel else 'la historia'} admite de {seg_min} a {seg_max} s"
+    return _problema_de_vertical(asset)
+
+
+def _problema_de_vertical(asset) -> str:
     if not (asset.width and asset.height):
-        return f"no se pudo comprobar la proporción de {nombre}"
+        return f"no se pudo comprobar la proporción de «{asset.filename}»"
     if not (VERTICAL_MIN <= asset.width / asset.height <= VERTICAL_MAX):
-        return f"{nombre} no es vertical 9:16"
+        return f"«{asset.filename}» no es vertical 9:16"
     return ""
 
 
-def _motivo_reel(medios, texto) -> str:
+def _motivo_reel_o_historia(pp, formato, medios, texto) -> str:
     if len(medios) != 1:
-        return "un reel lleva un solo video"
+        return (
+            "un reel lleva un solo video"
+            if formato == "reel"
+            else "cada historia lleva una sola imagen o video (cada una es una pieza aparte)"
+        )
     asset = medios[0]
-    if asset.media_type != "video":
-        return "un reel necesita un video"
-    if len(texto) > IG_MAX_TEXTO:
-        return f"el texto tiene {len(texto)} caracteres e Instagram admite {IG_MAX_TEXTO}"
-    if len(re.findall(r"(?<!\w)#\w+", texto)) > IG_MAX_HASHTAGS:
-        return f"el texto tiene más de {IG_MAX_HASHTAGS} hashtags, el máximo de Instagram"
-    return _problema_de_video(asset)
+    if formato == "reel":
+        if asset.media_type != "video":
+            return "un reel necesita un video"
+        if len(texto) > IG_MAX_TEXTO:
+            return f"el texto tiene {len(texto)} caracteres e Instagram admite {IG_MAX_TEXTO}"
+        if len(re.findall(r"(?<!\w)#\w+", texto)) > IG_MAX_HASHTAGS:
+            return f"el texto tiene más de {IG_MAX_HASHTAGS} hashtags, el máximo de Instagram"
+        return _problema_de_video(asset, "reel")
+    # story
+    if STICKER.search(pp.post.internal_notes or "") and not (pp.platform_extra or {}).get("publicar_sin_sticker"):
+        return (
+            "la historia lleva un sticker nativo (encuesta, preguntas...) que no se puede poner por la API; "
+            "publícala a mano, o marca publicar_sin_sticker si sale con el recuadro del diseño"
+        )
+    if asset.media_type == "video":
+        return _problema_de_video(asset, "story")
+    if asset.media_type != "image":
+        return f"el archivo «{asset.filename}» no es una imagen ni un video que se pueda publicar solo"
+    return _problema_de_imagen(asset, "instagram", vertical=True)
 
 
 def motivo_manual_meta(pp, conexion) -> str:
@@ -168,16 +202,17 @@ def motivo_manual_meta(pp, conexion) -> str:
     if pendientes:
         return f"el texto todavía tiene puntos sin confirmar ({pendientes[0][:120]})"
     pista = (pp.platform_extra or {}).get("post_type")
-    if (red == "facebook" and pista in TIPOS_MANUALES_FB) or (red == "instagram" and pista in TIPOS_MANUALES_IG):
-        return "las historias y los videos de Facebook todavía no se publican solos"
+    if red == "facebook" and pista in TIPOS_MANUALES_FB:
+        return "los reels, historias y videos de Facebook todavía no se publican solos"
 
     texto = (pp.effective_caption or "").strip()
     medios = medios_de_pieza(pp)
     if not texto and not medios:
         return "la pieza no tiene texto ni imágenes"
     if red == "instagram":
-        if formato_instagram(pp, medios) == "reel":
-            return _motivo_reel(medios, texto)
+        formato = formato_instagram(pp, medios)
+        if formato in ("reel", "story"):
+            return _motivo_reel_o_historia(pp, formato, medios, texto)
     for asset in medios:
         if asset.media_type == "video":
             return "los videos de Facebook y los videos dentro de un carrusel todavía no se publican solos"
@@ -232,6 +267,8 @@ def tipo_de_publicacion(red: str, n_medios: int, formato: str = ""):
     if red == "instagram":
         if formato == "reel":
             return PostType.REEL
+        if formato == "story":
+            return PostType.STORY
         return PostType.CAROUSEL if n_medios > 1 else PostType.IMAGE
     return PostType.IMAGE if n_medios else PostType.TEXT
 
@@ -280,7 +317,7 @@ class PublicadorMeta:
             raise MetaError(f"No se pudo preparar la conexión con {NOMBRE_RED[red]}: {exc}") from exc
 
         contenido = PublishContent(
-            text=texto,
+            text="" if formato == "story" else texto,  # stories carry no caption
             media_urls=urls,
             media_types=tipos,
             post_type=tipo_de_publicacion(red, len(urls), formato),

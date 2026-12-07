@@ -671,6 +671,62 @@ class ReelsTests(MetaBase):
 MB_ = 1024 * 1024
 
 
+class HistoriasTests(MetaBase):
+    def historia(self, medio, notas="", **kw):
+        pp = self.pieza("", medios=[medio], extra={"post_type": "story"}, **kw)
+        if notas:
+            pp.post.internal_notes = notas
+            pp.post.save(update_fields=["internal_notes"])
+        return pp
+
+    def test_a_story_image_and_a_story_video_are_published_as_stories(self):
+        self.prender("instagram")
+        ahora = timezone.now()
+        self.historia(self.jpg("h1.jpg", ancho=1080, alto=1920), proponer=ahora - dt.timedelta(minutes=40))
+        self.historia(self.video("h2.mp4", seg=15), proponer=ahora - dt.timedelta(minutes=20))
+        fake, _ = self.correr()
+        self.assertEqual([(c["formato"], c["tipos"]) for c in fake.llamadas], [("story", ["image"]), ("story", ["video"])])
+
+    def test_each_story_of_a_group_is_its_own_piece_at_its_own_time(self):
+        self.prender("instagram")
+        ahora = timezone.now()
+        self.historia(self.jpg("s1.jpg", ancho=1080, alto=1920), proponer=ahora - dt.timedelta(minutes=30))
+        self.historia(self.jpg("s2.jpg", ancho=1080, alto=1920), proponer=ahora + dt.timedelta(hours=3))
+        fake, _ = self.correr()
+        self.assertEqual(len(fake.llamadas), 1)  # the second one is not due yet
+
+    def test_a_story_needs_exactly_one_vertical_file(self):
+        casos = [
+            ("vertical 9:16", self.historia(self.jpg("a.jpg", ancho=1080, alto=1080))),
+            ("no es JPEG", self.historia(self.jpg("b.png", ancho=1080, alto=1920, mime="image/png"))),
+            ("dura 90 s", self.historia(self.video("c.mp4", seg=90))),
+            ("100 MB", self.historia(self.video("d.mp4", peso=101 * MB_))),
+        ]
+        for esperado, pp in casos:
+            self.assertIn(esperado, motivo_manual_meta(pp, self.con_ig), esperado)
+        dos = self.pieza("", medios=[self.jpg("e.jpg", ancho=1080, alto=1920), self.jpg("f.jpg", ancho=1080, alto=1920)], extra={"post_type": "story"})
+        self.assertIn("una sola imagen o video", motivo_manual_meta(dos, self.con_ig))
+
+    def test_a_story_with_a_native_sticker_stays_manual(self):
+        pp = self.historia(self.jpg("g.jpg", ancho=1080, alto=1920), notas="Poner sticker de encuesta: ¿Sí / No?")
+        self.assertIn("sticker nativo", motivo_manual_meta(pp, self.con_ig))
+        self.prender("instagram")
+        fake, _ = self.correr()
+        self.assertEqual(fake.llamadas, [])
+
+    def test_a_sticker_story_can_go_out_with_the_design_box_if_marked(self):
+        pp = self.historia(self.jpg("h.jpg", ancho=1080, alto=1920), notas="Sticker de encuesta")
+        pp.platform_extra = {"post_type": "story", "publicar_sin_sticker": True}
+        pp.save(update_fields=["platform_extra"])
+        self.assertEqual(motivo_manual_meta(pp, self.con_ig), "")
+
+    def test_internal_notes_are_never_sent_to_instagram(self):
+        self.prender("instagram")
+        self.historia(self.jpg("i.jpg", ancho=1080, alto=1920), notas="Nota interna: fondo azul")
+        fake, _ = self.correr()
+        self.assertNotIn("azul", str(fake.llamadas))
+
+
 class FrenosYAtrasoTests(MetaBase):
     def test_text_with_open_points_is_not_published_and_the_owner_is_warned_once(self):
         self.prender("instagram")
@@ -770,3 +826,13 @@ class ProveedorRealSimuladoTests(MetaBase):
         self.assertEqual(r.post_id, "17999")
         pasos = [e[1] for e in enviados]
         self.assertLess(pasos.index("contenedor1"), pasos.index("media_publish"))  # waits before publishing
+
+    def test_story_image_and_video_payloads_have_no_caption(self):
+        _, enviados = self.correr_provider(texto="no va", urls=["https://x/s.jpg"], tipos=["image"], formato="story")
+        self.assertEqual(
+            next(e for e in enviados if e[1] == "media")[2], {"media_type": "STORIES", "image_url": "https://x/s.jpg"}
+        )
+        _, enviados = self.correr_provider(texto="no va", urls=["https://x/s.mp4"], tipos=["video"], formato="story")
+        self.assertEqual(
+            next(e for e in enviados if e[1] == "media")[2], {"media_type": "STORIES", "video_url": "https://x/s.mp4"}
+        )
