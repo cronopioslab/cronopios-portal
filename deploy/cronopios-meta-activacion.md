@@ -15,7 +15,7 @@ nuevo es la compuerta de seguridad, igual que en LinkedIn. Cada 5 minutos el com
 2. cuya **última aprobación** la hizo un usuario con rol **cliente** (si aprobó el
    equipo en nombre del cliente, o el equipo levantó una pausa, **no** se publica sola),
 3. tienen la hora de publicación vencida (programada o, si no hay, la propuesta) y no
-   pasaron más de 24 h de atraso,
+   pasaron más de 2 h de la hora propuesta (se avisa por correo con una hora nueva sugerida),
 4. están en un cliente con el interruptor **de esa red** prendido, con una cuenta real
    conectada y activa,
 5. cumplen los límites de Meta (abajo).
@@ -33,7 +33,7 @@ nota** que explica por qué.
 
 | Red | Se publica sola | Va a mano (con nota) |
 |---|---|---|
-| Instagram | Una imagen JPEG, o un carrusel de 2 a 10 imágenes JPEG | Reels, historias, videos, PNG/GIF/otros formatos, texto sin imagen |
+| Instagram | Una imagen JPEG, un carrusel de 2 a 10 imágenes JPEG, un **reel** (1 video MP4 vertical 9:16, 3–90 s, hasta 300 MB) o una **historia** (1 imagen JPEG o 1 video MP4/MOV vertical 9:16, video 3–60 s, hasta 100 MB; una pieza por historia; sin caption) | Historias con sticker nativo (encuesta, preguntas…: no hay API), videos dentro de carruseles, PNG/GIF, texto sin imagen |
 | Facebook | Solo texto, o 1 a 10 fotos JPG/PNG | Videos, Reels, historias, GIF |
 
 Comprobaciones antes de publicar: Instagram, JPEG de hasta 8 MB con proporción entre 4:5
@@ -42,8 +42,9 @@ hasta 4 MB. Si no se puede comprobar la proporción de una imagen de Instagram, 
 Tope blando de 25 publicaciones automáticas por cliente, red y 24 h (Instagram permite
 50); las que sobren esperan, no fallan.
 
-Reels, historias y videos quedan para una segunda versión: necesitan validar el video y
-esperas largas, y los Reels de Facebook usan una subida en varios pasos.
+Los reels e historias de Instagram usan `platform_extra.post_type` = `reel` / `story` (un solo video sin
+indicación es un reel). Los de Facebook siguen a mano (subida en varios pasos). Si el texto o las notas
+internas dicen «confirmar con», «pendiente» o «por definir», no se publica y se avisa por correo (una vez por aprobación).
 
 ## 0. Antes de nada: lo que no depende del código
 
@@ -68,7 +69,7 @@ La app de Meta es la que ya usa BrightBean para conectar cuentas
 `cronopios-update` (o `cronopios-update --force`) aplica la migración
 `0003_meta_instagram_facebook` y crea el temporizador `cronopios-meta.timer` (cada 5 min,
 desfasado 2 minutos del de LinkedIn). No hay variables de entorno obligatorias nuevas;
-opcionales: `META_AUTO_MAX_ATRASO_HORAS` (24) y `META_AUTO_MAX_POR_DIA` (25).
+opcionales: `META_AUTO_MAX_ATRASO_HORAS` (2) y `META_AUTO_MAX_POR_DIA` (25).
 Comprobar:
 
 ```bash
@@ -108,7 +109,7 @@ o de prueba.
    ```
    Debe decir «publicaría» con la cuenta, el texto y la URL de la imagen. **Revisar que
    sea la única pieza elegible** de esa red en ese cliente: las demás aprobadas y vencidas
-   (hasta 24 h de atraso) saldrían también al prender. Mover su fecha antes.
+   (hasta 2 h de atraso) saldrían también al prender. Mover su fecha antes.
 3. **La dueña de la agencia da el visto bueno explícito a esa pieza.**
 4. Prender, publicar y apagar:
    ```bash
