@@ -37,6 +37,16 @@ URN_ORGANIZACION = re.compile(r"^urn:li:organization:\d+$")
 # ---------------------------------------------------------------------------
 
 
+def ultima_accion_de_aprobacion(pp):
+    """The newest approval-trail entry of this piece (or None)."""
+    return (
+        ApprovalAction.objects.filter(post_id=pp.post_id)
+        .filter(Q(platform_post_id=pp.id) | Q(platform_post__isnull=True))
+        .order_by("-created_at")
+        .first()
+    )
+
+
 def aprobada_por_cliente(pp) -> bool:
     """True only if the LAST approval-trail entry for this piece is an approval
     made by a user whose role in the workspace is ``client``.
@@ -46,12 +56,7 @@ def aprobada_por_cliente(pp) -> bool:
     Anything newer than the client's approval (re-submission, changes, hold)
     makes this False, so the piece falls back to the manual flow.
     """
-    last = (
-        ApprovalAction.objects.filter(post_id=pp.post_id)
-        .filter(Q(platform_post_id=pp.id) | Q(platform_post__isnull=True))
-        .order_by("-created_at")
-        .first()
-    )
+    last = ultima_accion_de_aprobacion(pp)
     if last is None or last.action != ApprovalAction.ActionType.APPROVED or last.user_id is None:
         return False
     return WorkspaceMembership.objects.filter(

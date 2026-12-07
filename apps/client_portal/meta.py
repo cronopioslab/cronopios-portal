@@ -8,8 +8,9 @@ safety gate around them: the client-approval rule, the per-client switch, the
 single "publishing" mark and the no-retry policy, shared with LinkedIn through
 ``apps.client_portal.linkedin``.
 
-First version, on purpose: Instagram images and carousels of images, Facebook
-text / link / photos. Reels, stories and video fall back to the manual flow.
+Scope: Instagram images, carousels of images and REELS; Facebook text / link /
+photos. Stories, Facebook video and anything that does not pass the checks below
+fall back to the manual flow, with the reason shown in the 08:00 email.
 """
 
 import logging
@@ -38,8 +39,17 @@ IG_MAX_CARRUSEL = 10  # Meta now documents 20; BrightBean's provider is written 
 FB_MAX_TEXTO = 63206
 FB_MAX_BYTES = 4 * MB
 FB_MAX_FOTOS = 10  # providers.facebook.FACEBOOK_MAX_ATTACHED_MEDIA
-TIPOS_MANUALES = {"reel", "story", "video", "short"}
+TIPOS_MANUALES_FB = {"reel", "story", "video", "short"}
+TIPOS_MANUALES_IG = {"story"}
 EXT_MIME = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png"}
+
+# Reels / stories. Deliberately on the conservative side of what Meta documents:
+# a piece outside these limits goes to the manual flow instead of failing on Meta.
+VERTICAL_MIN, VERTICAL_MAX = 0.5, 0.6  # width / height; 9:16 = 0.5625
+REEL_MAX_BYTES = 300 * MB
+REEL_SEG_MIN, REEL_SEG_MAX = 3, 90
+MIMES_VIDEO = {"video/mp4": "MP4", "video/quicktime": "MOV"}
+EXT_VIDEO = {"mp4": "video/mp4", "mov": "video/quicktime"}
 
 
 def es_canal_meta_de_validacion(account) -> bool:
@@ -74,6 +84,74 @@ def _problema_de_imagen(asset, red) -> str:
     return ""
 
 
+def _mime_video(asset) -> str:
+    if asset.mime_type in MIMES_VIDEO:
+        return asset.mime_type
+    return EXT_VIDEO.get(asset.file_extension, "")
+
+
+def formato_instagram(pp, medios) -> str:
+    """"reel", "carrusel" or "imagen" ("" = nothing to publish).
+
+    The piece says it is a reel with ``platform_extra["post_type"]``; without it,
+    one video is a reel (Instagram has no feed video) and images are a feed image
+    or carousel.
+    """
+    if (pp.platform_extra or {}).get("post_type") == "reel":
+        return "reel"
+    if any(a.media_type == "video" for a in medios):
+        return "reel"
+    if not medios:
+        return ""
+    return "carrusel" if len(medios) > 1 else "imagen"
+
+
+def puntos_pendientes(pp) -> list[str]:
+    """Lines of the piece that still carry open questions ("confirmar con...",
+    "por definir", "pendiente"): the same stop-words the blog forwarding uses."""
+    from apps.client_portal.tasks import PENDING_MARKERS
+
+    # The blog's markers plus the bare word, as the request asks: a false alarm only
+    # sends the piece to the manual flow with a warning, never publishes it.
+    marcadores = re.compile(PENDING_MARKERS.pattern + r"|\bpendiente\b", re.I)
+    post = pp.post
+    texto = "\n".join(
+        [pp.platform_specific_title or post.title or "", pp.effective_caption or "", post.internal_notes or ""]
+    )
+    return [ln.strip() for ln in texto.splitlines() if marcadores.search(ln)]
+
+
+def _problema_de_video(asset) -> str:
+    """Why one video cannot be sent as a reel ("" = fine)."""
+    nombre = f"«{asset.filename}»"
+    if _mime_video(asset) != "video/mp4":
+        return f"{nombre} no es MP4 (los reels se publican solos en MP4)"
+    if asset.file_size and asset.file_size > REEL_MAX_BYTES:
+        return f"{nombre} pesa más de {REEL_MAX_BYTES // MB} MB, el máximo del reel"
+    if not asset.duration:
+        return f"no se pudo comprobar la duración de {nombre}"
+    if not (REEL_SEG_MIN <= asset.duration <= REEL_SEG_MAX):
+        return f"{nombre} dura {asset.duration:.0f} s y el reel admite de {REEL_SEG_MIN} a {REEL_SEG_MAX} s"
+    if not (asset.width and asset.height):
+        return f"no se pudo comprobar la proporción de {nombre}"
+    if not (VERTICAL_MIN <= asset.width / asset.height <= VERTICAL_MAX):
+        return f"{nombre} no es vertical 9:16"
+    return ""
+
+
+def _motivo_reel(medios, texto) -> str:
+    if len(medios) != 1:
+        return "un reel lleva un solo video"
+    asset = medios[0]
+    if asset.media_type != "video":
+        return "un reel necesita un video"
+    if len(texto) > IG_MAX_TEXTO:
+        return f"el texto tiene {len(texto)} caracteres e Instagram admite {IG_MAX_TEXTO}"
+    if len(re.findall(r"(?<!\w)#\w+", texto)) > IG_MAX_HASHTAGS:
+        return f"el texto tiene más de {IG_MAX_HASHTAGS} hashtags, el máximo de Instagram"
+    return _problema_de_video(asset)
+
+
 def motivo_manual_meta(pp, conexion) -> str:
     """Why this piece cannot be published automatically ("" = it can)."""
     red = pp.social_account.platform
@@ -86,17 +164,23 @@ def motivo_manual_meta(pp, conexion) -> str:
         return "ya hubo un intento automático con esta pieza (se revisa a mano para no duplicar)"
     if pp.platform_specific_media:
         return "la pieza tiene archivos propios para este canal, que la publicación automática no maneja"
+    pendientes = puntos_pendientes(pp)
+    if pendientes:
+        return f"el texto todavía tiene puntos sin confirmar ({pendientes[0][:120]})"
     pista = (pp.platform_extra or {}).get("post_type")
-    if pista in TIPOS_MANUALES:
-        return "los reels, historias y videos todavía no se publican solos"
+    if (red == "facebook" and pista in TIPOS_MANUALES_FB) or (red == "instagram" and pista in TIPOS_MANUALES_IG):
+        return "las historias y los videos de Facebook todavía no se publican solos"
 
     texto = (pp.effective_caption or "").strip()
     medios = medios_de_pieza(pp)
     if not texto and not medios:
         return "la pieza no tiene texto ni imágenes"
+    if red == "instagram":
+        if formato_instagram(pp, medios) == "reel":
+            return _motivo_reel(medios, texto)
     for asset in medios:
         if asset.media_type == "video":
-            return "los videos todavía no se publican solos"
+            return "los videos de Facebook y los videos dentro de un carrusel todavía no se publican solos"
         if asset.media_type != "image":
             return f"el archivo «{asset.filename}» no es una imagen que se pueda publicar sola"
 
@@ -142,10 +226,12 @@ class PublicadoMeta:
     url: str
 
 
-def tipo_de_publicacion(red: str, n_medios: int):
+def tipo_de_publicacion(red: str, n_medios: int, formato: str = ""):
     from providers.types import PostType
 
     if red == "instagram":
+        if formato == "reel":
+            return PostType.REEL
         return PostType.CAROUSEL if n_medios > 1 else PostType.IMAGE
     return PostType.IMAGE if n_medios else PostType.TEXT
 
@@ -167,7 +253,14 @@ class PublicadorMeta:
     connected account). Never retried here or by callers."""
 
     def publicar(
-        self, *, cuenta: SocialAccount, pieza_id, texto: str, urls: list[str], tipos: list[str]
+        self,
+        *,
+        cuenta: SocialAccount,
+        pieza_id,
+        texto: str,
+        urls: list[str],
+        tipos: list[str],
+        formato: str = "",
     ) -> PublicadoMeta:
         from providers.exceptions import ProviderError
         from providers.types import PublishContent
@@ -190,7 +283,7 @@ class PublicadorMeta:
             text=texto,
             media_urls=urls,
             media_types=tipos,
-            post_type=tipo_de_publicacion(red, len(urls)),
+            post_type=tipo_de_publicacion(red, len(urls), formato),
             extra=extra,
             # Stable per piece (the engine uses the same shape); Meta ignores it,
             # but a provider that honours it would also be protected.
@@ -208,7 +301,20 @@ class PublicadorMeta:
             raise ResultadoInciertoMetaError(
                 f"{NOMBRE_RED[red]} dijo que salió, pero la respuesta no trae el id de la publicación."
             )
-        return PublicadoMeta(post_id=str(resultado.platform_post_id), url=resultado.url or "")
+        url = resultado.url or ""
+        if red == "instagram":
+            url = self._enlace_real(provider, token, str(resultado.platform_post_id)) or url
+        return PublicadoMeta(post_id=str(resultado.platform_post_id), url=url)
+
+    @staticmethod
+    def _enlace_real(provider, token, media_id) -> str:
+        """The provider builds ``/p/<media id>/``, which is not a working Instagram
+        link. Ask Meta for the real permalink; if it fails the post is still published."""
+        try:
+            enlace = provider._get_media_fields(token, media_id).get("permalink")
+        except Exception:
+            return ""
+        return enlace if isinstance(enlace, str) and enlace.startswith("https://") else ""
 
 
 def tope_diario() -> int:

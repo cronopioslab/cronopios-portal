@@ -80,6 +80,20 @@ class MetaBase(CronopiosPortalBase):
         self.con_fb = ConexionMeta.objects.create(workspace=self.workspace, red="facebook", cuenta_real=self.fb_real)
         self.pasado = timezone.now() - dt.timedelta(minutes=10)
 
+    def video(self, nombre="reel.mp4", ancho=1080, alto=1920, seg=30, peso=20 * 1024 * 1024, mime="video/mp4"):
+        return MediaAsset.objects.create(
+            organization=self.org,
+            workspace=self.workspace,
+            file=SimpleUploadedFile(nombre, b"x", content_type=mime),
+            filename=nombre,
+            media_type="video",
+            mime_type=mime,
+            file_size=peso,
+            width=ancho,
+            height=alto,
+            duration=seg,
+        )
+
     def prender(self, *redes):
         ConexionMeta.objects.filter(red__in=redes or ("instagram", "facebook")).update(auto_publicar=True)
 
@@ -247,8 +261,8 @@ class ManualFallbackTests(MetaBase):
             ("necesita al menos una imagen", self.pieza("solo texto")),
             ("2200", self.pieza("x" * 2201, medios=[self.jpg("d.jpg")])),
             ("hashtags", self.pieza(" ".join(f"#t{i}" for i in range(31)), medios=[self.jpg("e.jpg")])),
-            ("videos", self.pieza(medios=[self.jpg("v.mp4", mime="video/mp4", tipo="video")])),
-            ("reels, historias", self.pieza(medios=[self.jpg("f.jpg")], extra={"post_type": "reel"})),
+            ("duración", self.pieza(medios=[self.jpg("v.mp4", mime="video/mp4", tipo="video")])),
+            ("un reel necesita un video", self.pieza(medios=[self.jpg("f.jpg")], extra={"post_type": "reel"})),
         ]
         for esperado, pp in casos:
             self.assertIn(esperado, self.motivo(pp), esperado)
@@ -271,15 +285,16 @@ class ManualFallbackTests(MetaBase):
 
     def test_unsupported_piece_is_not_published_and_shows_in_the_morning_email_with_a_note(self):
         self.prender("instagram")
-        pp = self.pieza("Un reel", medios=[self.jpg("clip.mp4", mime="video/mp4", tipo="video")])
+        self.prender("facebook")
+        pp = self.pieza("Un video suelto en Facebook", cuenta=self.facebook, medios=[self.video("clip.mp4")])
         fake, _ = self.correr()
         self.assertEqual(fake.llamadas, [])
         pp.refresh_from_db()
         self.assertEqual(pp.status, "approved")
         mail.outbox.clear()
         call_command("aviso_publicar", stdout=StringIO())
-        self.assertIn("Un reel", mail.outbox[0].body)
-        self.assertIn("no se publica sola en Instagram porque los videos", mail.outbox[0].body)
+        self.assertIn("Un video suelto", mail.outbox[0].body)
+        self.assertIn("no se publica sola en Facebook porque los videos de Facebook", mail.outbox[0].body)
 
 
 class IdempotencyAndFailureTests(MetaBase):
@@ -418,7 +433,7 @@ class MorningNoticeTests(MetaBase):
 
     def test_switch_on_piece_stuck_for_over_an_hour_is_listed_with_a_warning(self):
         self.prender()
-        self.pieza("Se quedó", proponer=timezone.now() - dt.timedelta(hours=2), medios=[self.jpg()])
+        self.pieza("Se quedó", proponer=timezone.now() - dt.timedelta(minutes=90), medios=[self.jpg()])
         cuerpo = self.aviso()
         self.assertIn("Se quedó", cuerpo)
         self.assertIn("debió publicarse sola", cuerpo)
@@ -575,3 +590,183 @@ class ApprovalRuleIsSharedTests(MetaBase):
         ApprovalAction.objects.create(post=pp.post, platform_post=pp, user=self.owner, action="resubmitted")
         fake, _ = self.correr()
         self.assertEqual(fake.llamadas, [])
+
+
+def _respuesta(datos):
+    return mock.Mock(json=lambda: datos)
+
+
+class ReelsTests(MetaBase):
+    def test_a_client_approved_reel_is_published_as_a_reel(self):
+        self.prender("instagram")
+        pp = self.pieza("Mi reel #uno", medios=[self.video()])
+        mail.outbox.clear()
+        fake, _ = self.correr()
+        self.assertEqual(len(fake.llamadas), 1)
+        llamada = fake.llamadas[0]
+        self.assertEqual((llamada["formato"], llamada["tipos"], llamada["texto"]), ("reel", ["video"], "Mi reel #uno"))
+        self.assertTrue(llamada["urls"][0].startswith("http") and llamada["urls"][0].endswith(".mp4"))
+        pp.refresh_from_db()
+        self.assertEqual(pp.status, "published")
+        self.assertEqual(pp.publicacion_meta.post_url, "https://www.instagram.com/p/ABC/")
+        self.assertIn("Publicada en Instagram", mail.outbox[0].subject)
+
+    def test_the_post_type_hint_also_makes_a_reel(self):
+        pp = self.pieza(medios=[self.video()], extra={"post_type": "reel"})
+        self.assertEqual(motivo_manual_meta(pp, self.con_ig), "")
+
+    def test_reel_limits_go_to_manual_with_the_reason(self):
+        casos = [
+            ("MP4", self.pieza(medios=[self.video("a.mov", mime="video/quicktime")])),
+            ("300 MB", self.pieza(medios=[self.video("b.mp4", peso=301 * MB_)])),
+            ("dura 120 s", self.pieza(medios=[self.video("c.mp4", seg=120)])),
+            ("dura 1 s", self.pieza(medios=[self.video("d.mp4", seg=1)])),
+            ("duración", self.pieza(medios=[self.video("e.mp4", seg=0)])),
+            ("vertical 9:16", self.pieza(medios=[self.video("f.mp4", ancho=1920, alto=1080)])),
+            ("un solo video", self.pieza(medios=[self.video("g.mp4"), self.video("h.mp4")], extra={"post_type": "reel"})),
+            ("2200", self.pieza("x" * 2201, medios=[self.video("i.mp4")])),
+        ]
+        for esperado, pp in casos:
+            self.assertIn(esperado, motivo_manual_meta(pp, self.con_ig), esperado)
+
+    def test_a_reel_is_never_published_without_the_clients_approval(self):
+        self.prender("instagram")
+        self.pieza("Aprobó el equipo", por="team", medios=[self.video()])
+        fake, _ = self.correr()
+        self.assertEqual(fake.llamadas, [])
+
+    def test_a_reel_is_published_once_even_if_the_command_runs_twice(self):
+        self.prender("instagram")
+        self.pieza("Mi reel", medios=[self.video()])
+        fake = FakePublicador()
+        self.correr(fake)
+        self.correr(fake)
+        self.assertEqual(len(fake.llamadas), 1)
+
+    def test_a_failed_reel_is_marked_failed_and_the_owner_is_warned_without_retrying(self):
+        self.prender("instagram")
+        pp = self.pieza("Mi reel", medios=[self.video()])
+        mail.outbox.clear()
+        fake = FakePublicador(error=MetaError("Instagram container failed: formato no soportado"))
+        self.correr(fake)
+        self.correr(fake)
+        pp.refresh_from_db()
+        self.assertEqual((pp.status, len(fake.llamadas)), ("failed", 1))
+        self.assertIn("formato no soportado", pp.publish_error)
+        self.assertIn("No se pudo publicar en Instagram", mail.outbox[0].subject)
+
+    def test_facebook_video_still_goes_to_manual(self):
+        pp = self.pieza(cuenta=self.facebook, medios=[self.video()])
+        self.assertIn("Facebook", motivo_manual_meta(pp, self.con_fb))
+
+    def test_dry_run_shows_the_format_and_the_video(self):
+        self.prender("instagram")
+        self.pieza("Mi reel", medios=[self.video()])
+        fake, salida = self.correr(dry_run=True)
+        self.assertEqual(fake.llamadas, [])
+        self.assertIn("formato: reel", salida)
+        self.assertIn("video 1:", salida)
+
+
+MB_ = 1024 * 1024
+
+
+class FrenosYAtrasoTests(MetaBase):
+    def test_text_with_open_points_is_not_published_and_the_owner_is_warned_once(self):
+        self.prender("instagram")
+        pp = self.pieza("Gran lanzamiento. Confirmar con Lennin el precio", medios=[self.jpg()])
+        mail.outbox.clear()
+        fake, _ = self.correr()
+        self.correr(fake)
+        self.assertEqual(fake.llamadas, [])
+        pp.refresh_from_db()
+        self.assertEqual(pp.status, "approved")
+        avisos = [m for m in mail.outbox if "queda a mano" in m.subject]
+        self.assertEqual(len(avisos), 1)  # not repeated every 5 minutes
+        self.assertIn("puntos sin confirmar", avisos[0].body)
+        self.assertIn("Confirmar con Lennin", avisos[0].body)
+
+    def test_pendiente_and_por_definir_also_stop_it_and_internal_notes_count(self):
+        for texto in ("Precio por definir", "Pendiente: foto"):
+            pp = self.pieza(texto, medios=[self.jpg()])
+            self.assertIn("sin confirmar", motivo_manual_meta(pp, self.con_ig))
+        pp = self.pieza("Texto limpio", medios=[self.jpg()])
+        pp.post.internal_notes = "pendiente de confirmar el enlace"
+        pp.post.save(update_fields=["internal_notes"])
+        self.assertIn("sin confirmar", motivo_manual_meta(pp, self.con_ig))
+
+    def test_approved_more_than_two_hours_after_its_time_is_not_published_and_suggests_a_new_time(self):
+        self.prender("instagram")
+        pp = self.pieza("Llegó tarde", proponer=timezone.now() - dt.timedelta(hours=3), medios=[self.jpg()])
+        mail.outbox.clear()
+        fake, _ = self.correr()
+        self.correr(fake)
+        self.assertEqual(fake.llamadas, [])
+        pp.refresh_from_db()
+        self.assertEqual(pp.status, "approved")
+        avisos = [m for m in mail.outbox if "Aprobada tarde" in m.subject]
+        self.assertEqual(len(avisos), 1)
+        self.assertIn("Hora nueva que te propongo", avisos[0].body)
+
+    def test_approved_within_two_hours_of_its_time_is_published_right_away(self):
+        self.prender("instagram")
+        self.pieza("Un poco tarde", proponer=timezone.now() - dt.timedelta(minutes=110), medios=[self.jpg()])
+        fake, _ = self.correr()
+        self.assertEqual(len(fake.llamadas), 1)
+
+    def test_a_time_still_ahead_waits_for_its_time(self):
+        self.prender("instagram")
+        self.pieza("Mañana", proponer=timezone.now() + dt.timedelta(hours=5), medios=[self.jpg()])
+        fake, _ = self.correr()
+        self.assertEqual(fake.llamadas, [])
+
+    def test_editing_an_approved_piece_asks_the_client_again_before_publishing(self):
+        self.prender("instagram")
+        pp = self.pieza("Texto original", medios=[self.jpg()])
+        ApprovalAction.objects.create(post=pp.post, platform_post=pp, user=self.owner, action="resubmitted")
+        pp.transition_to("pending_review")
+        pp.save(update_fields=[*PlatformPost.TRANSITION_FIELDS, "updated_at"])
+        fake, _ = self.correr()
+        self.assertEqual(fake.llamadas, [])
+
+    def test_old_approved_pieces_published_by_hand_do_not_trigger_warnings(self):
+        self.prender("instagram")
+        self.pieza("De hace semanas", proponer=timezone.now() - dt.timedelta(days=20), medios=[self.jpg()])
+        mail.outbox.clear()
+        self.correr()
+        self.assertEqual(mail.outbox, [])
+
+
+class ProveedorRealSimuladoTests(MetaBase):
+    """The real InstagramProvider, with only the HTTP layer faked: what Meta would receive."""
+
+    def correr_provider(self, **kw):
+        from providers.instagram import InstagramProvider
+
+        enviados = []
+
+        def falso(self_, metodo, url, **k):
+            enviados.append((metodo, url.rsplit("/", 1)[-1], k.get("json")))
+            if metodo == "POST" and url.endswith("/media"):
+                return _respuesta({"id": "contenedor1"})
+            if metodo == "GET" and url.endswith("contenedor1"):
+                return _respuesta({"status_code": "FINISHED"})
+            if url.endswith("/media_publish"):
+                return _respuesta({"id": "17999"})
+            return _respuesta({"permalink": "https://www.instagram.com/reel/REAL123/"})
+
+        with mock.patch("apps.publisher.engine._provider_and_access_token", return_value=(InstagramProvider({}), "tok")):
+            with mock.patch.object(InstagramProvider, "_request", falso):
+                resultado = PublicadorMeta().publicar(cuenta=self.ig_real, pieza_id="p1", **kw)
+        return resultado, enviados
+
+    def test_reel_payload(self):
+        r, enviados = self.correr_provider(
+            texto="Mi reel", urls=["https://x.example/m/r.mp4"], tipos=["video"], formato="reel"
+        )
+        crear = next(e for e in enviados if e[1] == "media")[2]
+        self.assertEqual(crear, {"caption": "Mi reel", "media_type": "REELS", "video_url": "https://x.example/m/r.mp4"})
+        self.assertEqual(r.url, "https://www.instagram.com/reel/REAL123/")  # the real permalink
+        self.assertEqual(r.post_id, "17999")
+        pasos = [e[1] for e in enviados]
+        self.assertLess(pasos.index("contenedor1"), pasos.index("media_publish"))  # waits before publishing

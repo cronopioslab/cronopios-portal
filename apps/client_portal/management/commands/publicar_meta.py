@@ -34,6 +34,7 @@ from apps.client_portal.linkedin import (
     medios_de_pieza,
     momento_publicacion,
     sincronizar_post_padre,
+    ultima_accion_de_aprobacion,
     url_publica_medio,
     vencida,
 )
@@ -44,10 +45,11 @@ from apps.client_portal.meta import (
     PublicadorMeta,
     ResultadoInciertoMetaError,
     es_canal_meta_de_validacion,
+    formato_instagram,
     motivo_manual_meta,
     tope_diario,
 )
-from apps.client_portal.models import ConexionMeta, PublicacionMeta
+from apps.client_portal.models import AvisoMeta, ConexionMeta, PublicacionMeta
 from apps.composer.models import PlatformPost
 from apps.members.models import OrgMembership
 from apps.social_accounts.models import SocialAccount
@@ -56,7 +58,12 @@ logger = logging.getLogger(__name__)
 
 
 def _atraso_max():
-    return getattr(settings, "META_AUTO_MAX_ATRASO_HORAS", 24)
+    return getattr(settings, "META_AUTO_MAX_ATRASO_HORAS", 2)
+
+
+# Only pieces approved this recently can trigger a "late" / "needs a hand" e-mail,
+# so switching a client on never reports the old pieces it published by hand.
+VENTANA_AVISO = timedelta(days=3)
 
 
 class Command(BaseCommand):
@@ -90,7 +97,7 @@ class Command(BaseCommand):
             .exclude(social_account__account_handle__contains="@")
             .annotate(cuando=Coalesce("scheduled_at", "post__scheduled_at", "post__proposed_publish_at"))
             .exclude(cuando__isnull=True)
-            .filter(cuando__lte=ahora)
+            .filter(cuando__lte=ahora, cuando__gte=ahora - VENTANA_AVISO - timedelta(days=4))
             .select_related("post", "post__workspace", "social_account")
             .order_by("cuando")
         )
@@ -102,7 +109,10 @@ class Command(BaseCommand):
         if opts["espacio"]:
             qs = self._filtrar_espacio(qs, opts["espacio"])
 
-        ids = [pp.id for pp in qs.distinct() if vencida(pp, ahora, _atraso_max())][: opts["max_piezas"]]
+        candidatas = list(qs.distinct())
+        if not dry:
+            self._avisar_las_que_no_salen(candidatas, ahora)
+        ids = [pp.id for pp in candidatas if vencida(pp, ahora, _atraso_max())][: opts["max_piezas"]]
         if not ids:
             self.stdout.write("No hay piezas de Instagram o Facebook para publicar.")
             return
@@ -197,6 +207,7 @@ class Command(BaseCommand):
                 texto=(pp.effective_caption or "").strip(),
                 urls=[url_publica_medio(a) for a in medios],
                 tipos=[a.media_type for a in medios],
+                formato=formato_instagram(pp, medios) if pp.social_account.platform == "instagram" else "",
             )
         except ResultadoInciertoMetaError as exc:
             self._fallar(pp, publicacion, str(exc), incierto=True)
@@ -271,9 +282,74 @@ class Command(BaseCommand):
         self.stdout.write(f"[dry-run] publicaría: {cabecera}{apagado}")
         self.stdout.write(f"    con la cuenta: {conexion.cuenta_real.account_name}")
         self.stdout.write(f"    texto: {(pp.effective_caption or '').strip()[:200]}")
-        for i, asset in enumerate(medios_de_pieza(pp), 1):
-            self.stdout.write(f"    imagen {i}: {url_publica_medio(asset)}")
+        medios = medios_de_pieza(pp)
+        if pp.social_account.platform == "instagram":
+            self.stdout.write(f"    formato: {formato_instagram(pp, medios)}")
+        for i, asset in enumerate(medios, 1):
+            self.stdout.write(f"    {'video' if asset.media_type == 'video' else 'imagen'} {i}: {url_publica_medio(asset)}")
         return "omitida"
+
+    # -- pieces that will NOT go out by themselves -------------------------
+
+    def _avisar_las_que_no_salen(self, candidatas, ahora):
+        """One e-mail per approval for a client-approved, due piece that Meta
+        publishing will not take: approved more than the allowed delay after its
+        time (it is NOT published: a new time is suggested) or needing a hand."""
+        for pp in candidatas:
+            ultima = ultima_accion_de_aprobacion(pp)
+            if ultima is None or not aprobada_por_cliente(pp) or ahora - ultima.created_at > VENTANA_AVISO:
+                continue
+            if hasattr(pp, "publicacion_meta"):
+                continue  # it already had an attempt, with its own e-mail
+            if not vencida(pp, ahora, _atraso_max()):
+                tipo, detalle = AvisoMeta.Tipo.TARDE, ""
+            else:
+                detalle = motivo_manual_meta(pp, self._conexion(pp))
+                if not detalle:
+                    continue
+                tipo = AvisoMeta.Tipo.MANUAL
+            try:
+                with transaction.atomic():
+                    AvisoMeta.objects.create(platform_post=pp, tipo=tipo, aprobacion_id=ultima.id, detalle=detalle)
+            except IntegrityError:
+                continue  # already warned for this approval
+            self._avisar(pp, tipo, detalle, ahora)
+
+    def _hora_sugerida(self, pp, ahora):
+        """The piece's clock time, today or the next day, at least 30 min from now."""
+        tz = ZoneInfo(pp.post.workspace.effective_timezone or "UTC")
+        cuando = momento_publicacion(pp).astimezone(tz)
+        sugerida = ahora.astimezone(tz).replace(hour=cuando.hour, minute=cuando.minute, second=0, microsecond=0)
+        while sugerida < ahora.astimezone(tz) + timedelta(minutes=30):
+            sugerida += timedelta(days=1)
+        return sugerida
+
+    def _avisar(self, pp, tipo, detalle, ahora):
+        red = NOMBRE_RED[pp.social_account.platform]
+        ws = pp.post.workspace
+        if tipo == AvisoMeta.Tipo.TARDE:
+            tz = ZoneInfo(ws.effective_timezone or "UTC")
+            propuesta = momento_publicacion(pp).astimezone(tz)
+            sugerida = self._hora_sugerida(pp, ahora)
+            self._correo(
+                pp,
+                f"Aprobada tarde, no se publica sola en {red}: {self._nombre(pp)}",
+                f"El cliente aprobó la pieza pasadas más de {_atraso_max()} horas de su hora propuesta "
+                f"({propuesta:%d/%m %H:%M}), así que NO se publica sola.\n\n"
+                f"Hora nueva que te propongo: {sugerida:%d/%m %H:%M} ({ws.effective_timezone}).\n"
+                f"Cambia la hora propuesta de la pieza y sale sola a esa hora; "
+                f"cambiar solo la hora no pide otra aprobación al cliente.\n\n"
+                f"Abrir en el panel: {self._enlace_panel(pp)}\n",
+            )
+        else:
+            self._correo(
+                pp,
+                f"No se publica sola en {red}, queda a mano: {self._nombre(pp)}",
+                f"El cliente aprobó la pieza de {ws.name}, pero no se puede publicar sola en {red}:\n\n"
+                f"{detalle}\n\nQueda en el aviso de las 8:00 para publicarla a mano, "
+                f"o corrígela en el panel (si cambias el contenido, el cliente la vuelve a aprobar).\n\n"
+                f"Abrir en el panel: {self._enlace_panel(pp)}\n",
+            )
 
     def _fallar(self, pp, publicacion, motivo, *, incierto):
         try:
