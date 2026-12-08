@@ -183,6 +183,38 @@ def send_magic_link(request, workspace_id, membership_id):
 
 
 # ---------------------------------------------------------------------------
+# Copy Magic Link (no email)
+# ---------------------------------------------------------------------------
+
+
+@login_required
+@require_workspace_role("manager")
+@require_POST
+@ratelimit(key="user", rate="10/m", method="POST", block=True)
+def copy_magic_link(request, workspace_id, membership_id):
+    """Cronopios: generate a fresh portal link and show it to be copied (WhatsApp),
+    without sending any email. Replaces the client's previous links."""
+    workspace = request.workspace
+    membership = get_object_or_404(
+        WorkspaceMembership,
+        id=membership_id,
+        workspace=workspace,
+        workspace_role=WorkspaceMembership.WorkspaceRole.CLIENT,
+    )
+    token, url = portal_services.generate_portal_link(
+        workspace=workspace, client_user=membership.user, created_by=request.user
+    )
+    return render(
+        request,
+        "client_portal/admin/partials/client_row.html",
+        {
+            "client": {"membership": membership, "user": membership.user, "token": token},
+            "copy_url": url,
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
 # Remove Client
 # ---------------------------------------------------------------------------
 

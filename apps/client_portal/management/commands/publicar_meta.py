@@ -42,6 +42,7 @@ from apps.client_portal.meta import (
     NOMBRE_RED,
     REDES,
     MetaError,
+    ParcialMetaError,
     PublicadorMeta,
     ResultadoInciertoMetaError,
     es_canal_meta_de_validacion,
@@ -209,6 +210,9 @@ class Command(BaseCommand):
                 tipos=[a.media_type for a in medios],
                 formato=formato_instagram(pp, medios) if pp.social_account.platform == "instagram" else "",
             )
+        except ParcialMetaError as exc:
+            self._fallar(pp, publicacion, str(exc), incierto=True, items=exc.publicadas)
+            return "fallida"
         except ResultadoInciertoMetaError as exc:
             self._fallar(pp, publicacion, str(exc), incierto=True)
             return "fallida"
@@ -231,6 +235,10 @@ class Command(BaseCommand):
                 publicacion.estado = PublicacionMeta.Estado.PUBLICADA
                 publicacion.post_id = publicado.post_id
                 publicacion.post_url = publicado.url
+                publicacion.formato = self._formato(pp, medios)
+                publicacion.cuenta = self._cuenta(conexion)
+                publicacion.items = publicado.items
+                publicacion.publicada_at = timezone.now()
                 publicacion.save()
                 sincronizar_post_padre(pp.post)
         except Exception:
@@ -351,7 +359,16 @@ class Command(BaseCommand):
                 f"Abrir en el panel: {self._enlace_panel(pp)}\n",
             )
 
-    def _fallar(self, pp, publicacion, motivo, *, incierto):
+    def _formato(self, pp, medios) -> str:
+        if pp.social_account.platform == "instagram":
+            return formato_instagram(pp, medios)
+        return "foto" if medios else "texto"
+
+    def _cuenta(self, conexion) -> str:
+        cuenta = conexion.cuenta_real
+        return (cuenta.account_handle or cuenta.account_name or "")[:255] if cuenta else ""
+
+    def _fallar(self, pp, publicacion, motivo, *, incierto, items=None):
         try:
             with transaction.atomic():
                 pp = (
@@ -365,6 +382,9 @@ class Command(BaseCommand):
                 publicacion.estado = PublicacionMeta.Estado.FALLIDA
                 publicacion.error = motivo[:2000]
                 publicacion.resultado_incierto = incierto
+                publicacion.items = items or []
+                publicacion.formato = self._formato(pp, medios_de_pieza(pp))
+                publicacion.cuenta = self._cuenta(self._conexion(pp))
                 publicacion.save()
         except Exception:
             logger.exception("Meta: no se pudo marcar como fallida la pieza %s", pp.id)
@@ -374,11 +394,14 @@ class Command(BaseCommand):
             if incierto
             else f"Antes de publicar a mano, revisa igual {red} por si alcanzó a salir."
         )
+        ya = ""
+        if items:
+            ya = "Ya salieron (no las publiques otra vez):\n" + "\n".join(f"- {i['url'] or i['id']}" for i in items) + "\n\n"
         self._correo(
             pp,
             f"No se pudo publicar en {red}: {self._nombre(pp)}",
             f"La pieza quedó como fallida en {pp.post.workspace.name}. No se reintenta sola para no duplicarla.\n\n"
-            f"Motivo: {motivo}\n\n{aviso}\n\nAbrir en el panel: {self._enlace_panel(pp)}\n",
+            f"Motivo: {motivo}\n\n{ya}{aviso}\n\nAbrir en el panel: {self._enlace_panel(pp)}\n",
         )
 
     # -- email helpers -----------------------------------------------------

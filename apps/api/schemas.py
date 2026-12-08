@@ -206,6 +206,14 @@ class CreatePostRequest(Schema):
         default_factory=list,
         description="MediaAsset IDs already uploaded to the workspace's media library. Position-ordered.",
     )
+    post_type: Literal["post", "reel", "story"] | None = Field(
+        None,
+        description=(
+            "Cronopios: kind of Instagram piece. ``reel`` = one 9:16 video; ``story`` = a group of "
+            "stories, one story per media asset in order (no caption is published). Omitted or "
+            "``post`` = feed image / carousel (a single video is a reel)."
+        ),
+    )
     platform_overrides: list[PlatformOverride] = Field(
         default_factory=list,
         description=(
@@ -251,6 +259,9 @@ class UpdatePostRequest(Schema):
         description="Private team-only note. Omit (or send null) to leave it unchanged.",
     )
     media_asset_ids: list[uuid.UUID] | None = None
+    post_type: Literal["post", "reel", "story"] | None = Field(
+        None, description="Cronopios: ``reel`` / ``story`` / ``post``. Omit to leave unchanged."
+    )
     scheduled_at: dt.datetime | None = Field(
         None,
         description="If the post is currently scheduled, this re-times it. Ignored for drafts.",
@@ -279,6 +290,14 @@ class PlatformPostSummary(Schema):
     published_at: dt.datetime | None
     platform_post_id: str = ""
     publish_error: str = ""
+    publicacion: dict | None = Field(
+        None,
+        description=(
+            "Cronopios: record of what the portal published by itself for this piece "
+            "(null if it never tried): estado, formato, cuenta, publicada_at, enlace, "
+            "id_en_la_red, items, error, resultado_incierto, aprobada_por, aprobada_at."
+        ),
+    )
 
     @field_serializer("scheduled_at", "published_at")
     def _serialize_dt(self, value: dt.datetime | None) -> str | None:
@@ -286,6 +305,8 @@ class PlatformPostSummary(Schema):
 
     @classmethod
     def from_platform_post(cls, pp: PlatformPost) -> PlatformPostSummary:
+        from apps.client_portal.registro import registro_de_publicacion
+
         return cls(
             id=pp.id,
             social_account_id=pp.social_account_id,
@@ -295,6 +316,7 @@ class PlatformPostSummary(Schema):
             published_at=pp.published_at,
             platform_post_id=pp.platform_post_id or "",
             publish_error=pp.publish_error or "",
+            publicacion=registro_de_publicacion(pp),
         )
 
 

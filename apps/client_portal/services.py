@@ -110,6 +110,36 @@ def generate_magic_link(workspace, client_user, created_by):
     return token
 
 
+def generate_portal_link(workspace, client_user, created_by):
+    """Cronopios: a portal link for the manager to copy and send by WhatsApp, with no
+    email involved (so it works when the client's mailbox does not receive ours).
+
+    Same mechanism as the emailed link: the previous links expire right away, the
+    new one lasts 30 days. Returns ``(token, url)``. Raises ValueError if the user
+    is not a client of this workspace.
+    """
+    if not WorkspaceMembership.objects.filter(
+        user=client_user, workspace=workspace, workspace_role=WorkspaceMembership.WorkspaceRole.CLIENT
+    ).exists():
+        raise ValueError("User does not have client role in this workspace.")
+
+    now = timezone.now()
+    token = MagicLinkToken.objects.create(user=client_user, workspace=workspace, creado_por=created_by)
+    MagicLinkToken.objects.filter(user=client_user, workspace=workspace, expires_at__gt=now).exclude(
+        pk=token.pk
+    ).update(expires_at=now)
+    logger.info(
+        "Portal link generated to copy: workspace=%s client=%s by=%s at=%s expires=%s",
+        workspace.id,
+        client_user.email,
+        getattr(created_by, "email", created_by),
+        now.isoformat(),
+        token.expires_at.isoformat(),
+    )
+    app_url = getattr(settings, "APP_URL", "http://localhost:8000").rstrip("/")
+    return token, f"{app_url}/portal/{token.token}/"
+
+
 def peek_magic_link(token_string):
     """Validate a magic link token *without* consuming it.
 

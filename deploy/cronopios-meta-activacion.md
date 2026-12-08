@@ -143,6 +143,19 @@ Para deshacer una publicación de prueba: borrarla desde Instagram o Facebook.
 - Si el temporizador estuviera caído, una pieza vencida hace más de 1 h aparece en el
   aviso de las 8:00 con la nota «debió publicarse sola y sigue pendiente».
 
+## 4a. Tipo de pieza, JPG y registro (API)
+
+- Crear o editar una pieza por API acepta `post_type`: `reel` (1 video MP4 9:16), `story` (un grupo de
+  historias: **una historia por lámina**, en el orden cargado, hasta 10, sin texto) o `post`.
+- Las imágenes de Instagram, Facebook y LinkedIn van siempre en JPG: un PNG (u otro formato) se rechaza
+  con 422 y un aviso claro, al crear y al editar por API.
+- Cada pieza que el portal intenta publicar deja un registro (`GET /api/v1/posts/{id}` →
+  `platform_posts[].publicacion`): estado, formato, cuenta, `publicada_at` real, `enlace`, `items` (uno por
+  lámina), error, quién la aprobó y cuándo. Un grupo de historias que se corta a la mitad queda como
+  fallido y conserva lo ya publicado: no se reintenta.
+- Configuración → Portal del cliente tiene «Copiar enlace»: genera un enlace nuevo (anula el anterior,
+  30 días) sin mandar correo; guarda quién lo generó.
+
 ## 4b. Regla de despliegue: no reiniciar con correos de revisión en cola
 
 El servidor se actualiza solo desde `cronopios/portal-es` cada 10 minutos y reinicia el worker.

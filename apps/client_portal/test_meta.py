@@ -47,7 +47,11 @@ class FakePublicador:
             self.al_publicar()
         if self.error:
             raise self.error
-        return PublicadoMeta(post_id="17900000000000001", url="https://www.instagram.com/p/ABC/")
+        return PublicadoMeta(
+            post_id="17900000000000001",
+            url="https://www.instagram.com/p/ABC/",
+            items=[{"id": "17900000000000001", "url": "https://www.instagram.com/p/ABC/"}],
+        )
 
 
 class MetaBase(CronopiosPortalBase):
@@ -704,8 +708,10 @@ class HistoriasTests(MetaBase):
         ]
         for esperado, pp in casos:
             self.assertIn(esperado, motivo_manual_meta(pp, self.con_ig), esperado)
-        dos = self.pieza("", medios=[self.jpg("e.jpg", ancho=1080, alto=1920), self.jpg("f.jpg", ancho=1080, alto=1920)], extra={"post_type": "story"})
-        self.assertIn("una sola imagen o video", motivo_manual_meta(dos, self.con_ig))
+        once = self.pieza(
+            "", medios=[self.jpg(f"l{i}.jpg", ancho=1080, alto=1920) for i in range(11)], extra={"post_type": "story"}
+        )
+        self.assertIn("de 1 a 10 láminas", motivo_manual_meta(once, self.con_ig))
 
     def test_a_story_with_a_native_sticker_stays_manual(self):
         pp = self.historia(self.jpg("g.jpg", ancho=1080, alto=1920), notas="Poner sticker de encuesta: ¿Sí / No?")
@@ -836,3 +842,118 @@ class ProveedorRealSimuladoTests(MetaBase):
         self.assertEqual(
             next(e for e in enviados if e[1] == "media")[2], {"media_type": "STORIES", "video_url": "https://x/s.mp4"}
         )
+
+
+class HistoriasVariasLaminasTests(MetaBase):
+    """One piece = one group of stories: one story per lámina, in the order loaded."""
+
+    def grupo(self, n=3):
+        medios = [self.jpg(f"lamina{i}.jpg", ancho=1080, alto=1920) for i in range(n)]
+        return self.pieza("Nota interna del grupo", medios=medios, extra={"post_type": "story"})
+
+    def test_a_group_of_stories_passes_the_checks(self):
+        self.assertEqual(motivo_manual_meta(self.grupo(), self.con_ig), "")
+
+    def test_one_lamina_with_a_problem_sends_the_whole_group_to_manual(self):
+        pp = self.pieza(
+            "",
+            medios=[self.jpg("ok.jpg", ancho=1080, alto=1920), self.jpg("mala.jpg", ancho=1080, alto=1080)],
+            extra={"post_type": "story"},
+        )
+        self.assertIn("mala.jpg", motivo_manual_meta(pp, self.con_ig))
+
+    def test_publishes_one_story_per_lamina_in_order_without_caption(self):
+        from apps.client_portal.meta import PublicadorMeta
+
+        p = mock.Mock()
+        ids = iter(["s1", "s2", "s3"])
+        p.publish_post.side_effect = lambda tok, c: PublishResult(
+            platform_post_id=next(ids), url="https://u/" + c.media_urls[0].rsplit("/", 1)[-1]
+        )
+        urls = [f"https://x/{n}.jpg" for n in ("a", "b", "c")]
+        with mock.patch("apps.publisher.engine._provider_and_access_token", return_value=(p, "tok")):
+            r = PublicadorMeta().publicar(
+                cuenta=self.ig_real, pieza_id="g", texto="no va", urls=urls, tipos=["image"] * 3, formato="story"
+            )
+        enviados = [c.args[1] for c in p.publish_post.call_args_list]
+        self.assertEqual([c.media_urls for c in enviados], [[u] for u in urls])
+        self.assertTrue(all(c.post_type == PostType.STORY and c.text == "" for c in enviados))
+        self.assertEqual([i["id"] for i in r.items], ["s1", "s2", "s3"])
+        self.assertEqual(r.post_id, "s1,s2,s3")
+
+    def test_stopping_half_way_keeps_what_was_published_and_never_retries(self):
+        from apps.client_portal.meta import ParcialMetaError, PublicadorMeta
+
+        p = mock.Mock()
+        p.publish_post.side_effect = [
+            PublishResult(platform_post_id="s1", url="https://u/1"),
+            APIError("rechazado", status_code=400),
+        ]
+        with mock.patch("apps.publisher.engine._provider_and_access_token", return_value=(p, "tok")):
+            with self.assertRaises(ParcialMetaError) as ctx:
+                PublicadorMeta().publicar(
+                    cuenta=self.ig_real,
+                    pieza_id="g",
+                    texto="",
+                    urls=["https://x/a.jpg", "https://x/b.jpg", "https://x/c.jpg"],
+                    tipos=["image"] * 3,
+                    formato="story",
+                )
+        self.assertEqual([i["id"] for i in ctx.exception.publicadas], ["s1"])
+        self.assertIn("1 de 3", str(ctx.exception))
+        self.assertEqual(p.publish_post.call_count, 2)  # the third was never attempted
+
+    def test_the_command_records_every_item_and_marks_a_partial_failure(self):
+        from apps.client_portal.meta import ParcialMetaError
+
+        self.prender("instagram")
+        pp = self.grupo(2)
+        mail.outbox.clear()
+        fake = FakePublicador(error=ParcialMetaError("Se publicaron 1 de 2 historias", [{"id": "s1", "url": "https://u/1"}]))
+        self.correr(fake)
+        pp.refresh_from_db()
+        self.assertEqual(pp.status, "failed")
+        reg = pp.publicacion_meta
+        self.assertEqual((reg.estado, reg.resultado_incierto, reg.formato), ("fallida", True, "story"))
+        self.assertEqual(reg.items, [{"id": "s1", "url": "https://u/1"}])
+        self.assertIn("Ya salieron", mail.outbox[0].body)
+        self.assertIn("https://u/1", mail.outbox[0].body)
+
+
+class RegistroDePublicacionTests(MetaBase):
+    def test_a_published_piece_leaves_the_record(self):
+        self.prender("instagram")
+        pp = self.pieza("Mi reel", medios=[self.video()])
+        antes = timezone.now()
+        self.correr()
+        reg = PublicacionMeta.objects.get(platform_post=pp)
+        self.assertEqual((reg.estado, reg.formato, reg.cuenta), ("publicada", "reel", "Instagram real"))
+        self.assertEqual(reg.post_url, "https://www.instagram.com/p/ABC/")
+        self.assertGreaterEqual(reg.publicada_at, antes)
+        self.assertEqual(reg.items[0]["id"], "17900000000000001")
+
+    def test_the_record_as_the_api_serves_it(self):
+        from apps.client_portal.registro import registro_de_publicacion
+
+        self.prender("instagram")
+        pp = self.pieza("Mi reel", medios=[self.video()])
+        self.assertIsNone(registro_de_publicacion(pp))  # nothing tried yet
+        self.correr()
+        pp = PlatformPost.objects.get(id=pp.id)
+        r = registro_de_publicacion(pp)
+        self.assertEqual((r["estado"], r["formato"], r["cuenta"], r["red"]), ("publicada", "reel", "Instagram real", "instagram"))
+        self.assertEqual(r["enlace"], "https://www.instagram.com/p/ABC/")
+        self.assertTrue(r["publicada_at"].endswith("Z"))
+        self.assertEqual(r["aprobada_por"], self.client_user.display_name)
+        self.assertIsNotNone(r["aprobada_at"])
+        self.assertEqual(r["error"], "")
+
+    def test_a_failure_is_in_the_record_too(self):
+        from apps.client_portal.registro import registro_de_publicacion
+
+        self.prender("instagram")
+        pp = self.pieza("Mi reel", medios=[self.video()])
+        self.correr(FakePublicador(error=MetaError("Instagram rechazó el video")))
+        r = registro_de_publicacion(PlatformPost.objects.get(id=pp.id))
+        self.assertEqual((r["estado"], r["error"]), ("fallida", "Instagram rechazó el video"))
+        self.assertIsNone(r["publicada_at"])

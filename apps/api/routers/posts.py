@@ -26,6 +26,7 @@ from ninja import Router
 from ninja.errors import HttpError
 
 from apps.api.limits import check_platform_quota, enforce_http_rate_limits
+from apps.client_portal.meta import imagenes_no_jpg
 from apps.api.middleware import (
     claim_idempotency_slot,
     finalize_idempotent_response,
@@ -123,7 +124,7 @@ def _get_workspace_post(request: HttpRequest, post_id: uuid.UUID) -> Post:
     from django.http import Http404
 
     post = get_object_or_404(
-        Post.objects.prefetch_related("platform_posts__social_account"),
+        Post.objects.prefetch_related("platform_posts__social_account", "platform_posts__publicacion_meta", "platform_posts__publicacion_linkedin"),
         id=post_id,
         workspace_id=request.api_key.workspace_id,  # type: ignore[attr-defined]
     )
@@ -134,6 +135,37 @@ def _get_workspace_post(request: HttpRequest, post_id: uuid.UUID) -> Post:
     if not pp_account_ids or not pp_account_ids.issubset(allowed_ids):
         raise Http404()
     return post
+
+
+# ---------------------------------------------------------------------------
+# Cronopios: piece type (reel / story) and JPG-only images
+# ---------------------------------------------------------------------------
+
+
+def _exigir_jpg(request, social_account, media_asset_ids):
+    """422 with a clear message if an image for Instagram / Facebook / LinkedIn is not JPG."""
+    if not media_asset_ids:
+        return
+    from apps.media_library.models import MediaAsset
+
+    assets = list(MediaAsset.objects.filter(id__in=media_asset_ids, workspace_id=request.api_key.workspace_id))
+    aviso = imagenes_no_jpg(social_account, assets)
+    if aviso:
+        raise HttpError(422, aviso)
+
+
+def _guardar_tipo(post, post_type):
+    """Store the piece type where the publisher reads it (``platform_extra.post_type``)."""
+    if post_type is None:
+        return
+    for pp in post.platform_posts.all():
+        extra = dict(pp.platform_extra or {})
+        if post_type == "post":
+            extra.pop("post_type", None)
+        else:
+            extra["post_type"] = post_type
+        pp.platform_extra = extra
+        pp.save(update_fields=["platform_extra", "updated_at"])
 
 
 # ---------------------------------------------------------------------------
@@ -161,6 +193,7 @@ def create(request, payload: CreatePostRequest):
     # keeps the claim/release pair tight and confined to the post-claim
     # path (platform quota + create_post).
     social_account = _resolve_account(request, payload.social_account_id)
+    _exigir_jpg(request, social_account, payload.media_asset_ids)
     if payload.action == "schedule" and payload.scheduled_at is None:
         raise HttpError(422, "scheduled_at is required when action='schedule'.")
 
@@ -257,6 +290,7 @@ def create(request, payload: CreatePostRequest):
             status="scheduled" if payload.action == "schedule" else "draft",
             platform_overrides=platform_overrides,
         )
+        _guardar_tipo(post, payload.post_type)
         body = _post_to_response(request, post)
         status_code = 201
         log_audit_entry(
@@ -442,6 +476,10 @@ def update(request, post_id: uuid.UUID, payload: UpdatePostRequest):
         )
         if reason:
             raise HttpError(422, reason)
+        for pp in post.platform_posts.all():
+            aviso = imagenes_no_jpg(pp.social_account, [resolved_assets[mid] for mid in wanted_media])
+            if aviso:
+                raise HttpError(422, aviso)
 
     with transaction.atomic():
         update_fields: list[str] = []
@@ -492,6 +530,7 @@ def update(request, post_id: uuid.UUID, payload: UpdatePostRequest):
             post.save(update_fields=[*update_fields, "updated_at"])
 
         sync_post_scheduled_at(post)
+        _guardar_tipo(post, payload.post_type)
 
     post.refresh_from_db()
     log_audit_entry(request, action="post.update", target_id=post.id, status_code=200)

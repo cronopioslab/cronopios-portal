@@ -488,3 +488,49 @@ class SendToClientTests(CronopiosPortalBase):
         self._to_client(post)
         bulk_approve([post.id], self.owner, self.workspace)
         self.assertEqual(post.platform_posts.get().status, "pending_client")
+
+
+class CopiarEnlaceTests(CronopiosPortalBase):
+    def _manager(self):
+        browser = Client()
+        browser.force_login(self.owner)
+        return browser
+
+    def _url(self):
+        membership = WorkspaceMembership.objects.get(user=self.client_user, workspace=self.workspace)
+        return f"/workspace/{self.workspace.id}/settings/clients/{membership.id}/copy-link/"
+
+    def test_generates_a_link_without_sending_any_email_and_replaces_the_old_one(self):
+        viejo = MagicLinkToken.objects.create(user=self.client_user, workspace=self.workspace)
+        mail.outbox.clear()
+        resp = self._manager().post(self._url(), secure=True)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(mail.outbox, [])
+        nuevo = MagicLinkToken.objects.filter(user=self.client_user).exclude(pk=viejo.pk).get()
+        viejo.refresh_from_db()
+        self.assertTrue(viejo.is_expired)
+        self.assertEqual(nuevo.creado_por, self.owner)
+        self.assertIn(f"/portal/{nuevo.token}/", resp.content.decode())
+        self.assertIn("Quien tenga este enlace entra al portal", resp.content.decode())
+        self.assertGreater((nuevo.expires_at - timezone.now()).days, 28)  # 30 days
+
+    def test_a_client_cannot_generate_links(self):
+        browser = Client()
+        browser.force_login(self.client_user)
+        resp = browser.post(self._url(), secure=True)
+        self.assertIn(resp.status_code, (302, 403, 404))
+        self.assertFalse(MagicLinkToken.objects.filter(creado_por__isnull=False).exists())
+
+
+class ClientePideCambiosTests(CronopiosPortalBase):
+    def test_the_author_gets_an_email_when_the_client_asks_for_changes(self):
+        from apps.approvals.services import request_changes
+
+        post = self._post("Pieza")
+        self._to_client(post)
+        mail.outbox.clear()
+        request_changes(post, self.client_user, self.workspace, "Cambia el título por favor")
+        correos = [m for m in mail.outbox if "pidió cambios" in m.subject]
+        self.assertEqual(len(correos), 1)
+        self.assertEqual(correos[0].to, [self.owner.email])
+        self.assertIn("Cambia el título", correos[0].body)

@@ -17,7 +17,7 @@ through the API, so a story whose notes ask for one stays manual.
 
 import logging
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from django.conf import settings
 
@@ -49,12 +49,31 @@ EXT_MIME = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png"}
 VERTICAL_MIN, VERTICAL_MAX = 0.5, 0.6  # width / height; 9:16 = 0.5625
 REEL_MAX_BYTES = 300 * MB
 REEL_SEG_MIN, REEL_SEG_MAX = 3, 90
+IG_MAX_HISTORIAS = 10  # láminas por grupo de historias en una sola pieza
 STORY_VIDEO_MAX_BYTES = 100 * MB
 STORY_SEG_MIN, STORY_SEG_MAX = 3, 60
 MIMES_VIDEO = {"video/mp4": "MP4", "video/quicktime": "MOV"}
 EXT_VIDEO = {"mp4": "video/mp4", "mov": "video/quicktime"}
 # Instructions for native stickers live in the piece's internal notes.
 STICKER = re.compile(r"sticker|encuesta|caja de preguntas|cuenta regresiva|quiz", re.I)
+
+
+REDES_SOLO_JPG = ("instagram", "facebook", "linkedin_company")
+
+
+def imagenes_no_jpg(account, assets) -> str:
+    """The clear message to give when a piece for Instagram, Facebook or LinkedIn is
+    loaded with an image that is not JPG ("" = fine). Images always go as JPG."""
+    if account.platform not in REDES_SOLO_JPG:
+        return ""
+    malas = [a for a in assets if a.media_type == "image" and _mime(a) != "image/jpeg"]
+    if not malas:
+        return ""
+    nombres = ", ".join(f"«{a.filename}»" for a in malas[:5])
+    return (
+        f"Las imágenes van siempre en JPG, y {nombres} no lo es (PNG u otro formato). "
+        "Expórtala en JPG, súbela otra vez y cárgala en la pieza."
+    )
 
 
 def es_canal_meta_de_validacion(account) -> bool:
@@ -158,12 +177,10 @@ def _problema_de_vertical(asset) -> str:
 
 
 def _motivo_reel_o_historia(pp, formato, medios, texto) -> str:
-    if len(medios) != 1:
-        return (
-            "un reel lleva un solo video"
-            if formato == "reel"
-            else "cada historia lleva una sola imagen o video (cada una es una pieza aparte)"
-        )
+    if formato == "reel" and len(medios) != 1:
+        return "un reel lleva un solo video"
+    if formato == "story" and not (1 <= len(medios) <= IG_MAX_HISTORIAS):
+        return f"un grupo de historias lleva de 1 a {IG_MAX_HISTORIAS} láminas y esta pieza tiene {len(medios)}"
     asset = medios[0]
     if formato == "reel":
         if asset.media_type != "video":
@@ -179,11 +196,17 @@ def _motivo_reel_o_historia(pp, formato, medios, texto) -> str:
             "la historia lleva un sticker nativo (encuesta, preguntas...) que no se puede poner por la API; "
             "publícala a mano, o marca publicar_sin_sticker si sale con el recuadro del diseño"
         )
-    if asset.media_type == "video":
-        return _problema_de_video(asset, "story")
-    if asset.media_type != "image":
-        return f"el archivo «{asset.filename}» no es una imagen ni un video que se pueda publicar solo"
-    return _problema_de_imagen(asset, "instagram", vertical=True)
+    # One story per lámina, in the order loaded: every lámina must pass on its own.
+    for lamina in medios:
+        if lamina.media_type == "video":
+            problema = _problema_de_video(lamina, "story")
+        elif lamina.media_type == "image":
+            problema = _problema_de_imagen(lamina, "instagram", vertical=True)
+        else:
+            problema = f"el archivo «{lamina.filename}» no es una imagen ni un video que se pueda publicar solo"
+        if problema:
+            return problema
+    return ""
 
 
 def motivo_manual_meta(pp, conexion) -> str:
@@ -259,6 +282,17 @@ class ResultadoInciertoMetaError(MetaError):
 class PublicadoMeta:
     post_id: str
     url: str
+    # One entry per published item ({"id", "url"}): a story group has one per lámina.
+    items: list = field(default_factory=list)
+
+
+class ParcialMetaError(ResultadoInciertoMetaError):
+    """A story group stopped half way: ``publicadas`` already went out and must NOT be
+    published again."""
+
+    def __init__(self, mensaje, publicadas):
+        super().__init__(mensaje)
+        self.publicadas = publicadas
 
 
 def tipo_de_publicacion(red: str, n_medios: int, formato: str = ""):
@@ -299,7 +333,6 @@ class PublicadorMeta:
         tipos: list[str],
         formato: str = "",
     ) -> PublicadoMeta:
-        from providers.exceptions import ProviderError
         from providers.types import PublishContent
 
         red = "facebook" if cuenta.platform == "facebook" else "instagram"
@@ -316,16 +349,43 @@ class PublicadorMeta:
         except Exception as exc:
             raise MetaError(f"No se pudo preparar la conexión con {NOMBRE_RED[red]}: {exc}") from exc
 
-        contenido = PublishContent(
-            text="" if formato == "story" else texto,  # stories carry no caption
-            media_urls=urls,
-            media_types=tipos,
-            post_type=tipo_de_publicacion(red, len(urls), formato),
-            extra=extra,
-            # Stable per piece (the engine uses the same shape); Meta ignores it,
-            # but a provider that honours it would also be protected.
-            idempotency_key=f"brightbean-{pieza_id}",
+        # A story group is one story per lámina, in the order loaded (Instagram has no
+        # multi-item story); everything else is a single call.
+        if formato == "story":
+            lotes = [([u], [t]) for u, t in zip(urls, tipos)]
+        else:
+            lotes = [(urls, tipos)]
+        items = []
+        for n, (urls_n, tipos_n) in enumerate(lotes):
+            contenido = PublishContent(
+                text="" if formato == "story" else texto,  # stories carry no caption
+                media_urls=urls_n,
+                media_types=tipos_n,
+                post_type=tipo_de_publicacion(red, len(urls_n), formato),
+                extra=extra,
+                # Stable per piece (the engine uses the same shape); Meta ignores it,
+                # but a provider that honours it would also be protected.
+                idempotency_key=f"brightbean-{pieza_id}" + (f"-{n}" if len(lotes) > 1 else ""),
+            )
+            try:
+                items.append(self._publicar_uno(provider, token, contenido, red))
+            except MetaError as exc:
+                if not items:
+                    raise
+                raise ParcialMetaError(
+                    f"Se publicaron {len(items)} de {len(lotes)} historias antes de fallar la {n + 1}: {exc}. "
+                    "NO publiques las ya publicadas otra vez.",
+                    publicadas=items,
+                ) from exc
+        if len(items) == 1:
+            return PublicadoMeta(post_id=items[0]["id"], url=items[0]["url"], items=items)
+        return PublicadoMeta(
+            post_id=",".join(i["id"] for i in items), url=items[0]["url"], items=items
         )
+
+    def _publicar_uno(self, provider, token, contenido, red) -> dict:
+        from providers.exceptions import ProviderError
+
         try:
             resultado = provider.publish_post(token, contenido)
         except ProviderError as exc:
@@ -341,7 +401,7 @@ class PublicadorMeta:
         url = resultado.url or ""
         if red == "instagram":
             url = self._enlace_real(provider, token, str(resultado.platform_post_id)) or url
-        return PublicadoMeta(post_id=str(resultado.platform_post_id), url=url)
+        return {"id": str(resultado.platform_post_id), "url": url}
 
     @staticmethod
     def _enlace_real(provider, token, media_id) -> str:

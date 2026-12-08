@@ -45,6 +45,14 @@ class MagicLinkToken(models.Model):
     expires_at = models.DateTimeField(default=_default_expiry)
     last_used_at = models.DateTimeField(null=True, blank=True)
     is_consumed = models.BooleanField(default=False)
+    # Cronopios: who generated a "copy link" (no email involved), for the audit trail.
+    creado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
 
     class Meta:
         db_table = "client_portal_magic_link_token"
@@ -210,6 +218,13 @@ class PublicacionMeta(models.Model):
     error = models.TextField(blank=True, default="")
     # The outcome is unknown (connection cut, 5xx...): the post may exist.
     resultado_incierto = models.BooleanField(default=False)
+    # The record Jessica reads (also through the API): what kind of piece, on which
+    # account, when it really went out, and every item published (a story group has
+    # one {"id", "url"} per lámina; also kept when it stopped half way).
+    formato = models.CharField(max_length=12, blank=True, default="")
+    cuenta = models.CharField(max_length=255, blank=True, default="")
+    items = models.JSONField(default=list, blank=True)
+    publicada_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
