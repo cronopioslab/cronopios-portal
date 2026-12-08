@@ -58,7 +58,7 @@ EXT_VIDEO = {"mp4": "video/mp4", "mov": "video/quicktime"}
 STICKER = re.compile(r"sticker|encuesta|caja de preguntas|cuenta regresiva|quiz", re.I)
 
 
-REDES_SOLO_JPG = ("instagram", "facebook", "linkedin_company")
+REDES_SOLO_JPG = ("instagram", "facebook", "linkedin_company", "linkedin_personal")  # not the blog (devto)
 
 
 def imagenes_no_jpg(account, assets) -> str:

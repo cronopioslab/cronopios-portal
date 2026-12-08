@@ -124,3 +124,35 @@ def test_the_publication_record_is_in_the_post_read(ctx):
     assert (pub["estado"], pub["formato"], pub["cuenta"]) == ("publicada", "reel", "cronopios.labs")
     assert pub["enlace"] == "https://www.instagram.com/reel/XYZ/"
     assert pub["publicada_at"].endswith("Z")
+
+
+def _cuenta_y_llave(ctx, plataforma):
+    cuenta = SocialAccount.objects.create(
+        workspace=ctx["ws"],
+        platform=plataforma,
+        account_platform_id=SocialAccount.VALIDATION_PLACEHOLDER_PREFIX + plataforma,
+        account_name=f"{plataforma} (validación)",
+    )
+    user = User.objects.get(email="j@example.com")
+    key = services.issue_api_key(
+        workspace=ctx["ws"], social_accounts=[cuenta], issued_by=user, name=plataforma, permissions=["create_posts"]
+    )
+    return cuenta, _Secure(HTTP_AUTHORIZATION=f"Bearer {key.plaintext_token}")
+
+
+def test_linkedin_also_requires_jpg(ctx):
+    cuenta, client = _cuenta_y_llave(ctx, "linkedin_company")
+    png = ctx["asset"]("logo.png", "image/png")
+    body = {"social_account_id": str(cuenta.id), "caption": "x", "media_asset_ids": [str(png.id)]}
+    r = client.post("/api/v1/posts/", data=json.dumps(body), content_type="application/json")
+    assert r.status_code == 422 and "JPG" in r.json()["detail"]
+    jpg = ctx["asset"]("foto.jpg", "image/jpeg")
+    body["media_asset_ids"] = [str(jpg.id)]
+    assert client.post("/api/v1/posts/", data=json.dumps(body), content_type="application/json").status_code == 201
+
+
+def test_the_blog_does_not_require_jpg(ctx):
+    cuenta, client = _cuenta_y_llave(ctx, "devto")
+    png = ctx["asset"]("diagrama.png", "image/png")
+    body = {"social_account_id": str(cuenta.id), "caption": "x", "media_asset_ids": [str(png.id)]}
+    assert client.post("/api/v1/posts/", data=json.dumps(body), content_type="application/json").status_code == 201

@@ -74,6 +74,21 @@ def _record_action(post, platform_post, user, action, comment=""):
     )
 
 
+def _destinatarios_del_autor(post, workspace, actor):
+    """Cronopios: who is told about a decision on a piece. The author, plus the agency
+    owners: a piece loaded with an API key has no author, and the owner must still hear
+    that the client approved it or asked for changes. Never the person who decided."""
+    from apps.members.models import OrgMembership
+
+    destinatarios = {}
+    if post.author_id and post.author_id != actor.id:
+        destinatarios[post.author_id] = post.author
+    for m in OrgMembership.objects.filter(organization=workspace.organization, org_role="owner").select_related("user"):
+        if m.user_id != actor.id:
+            destinatarios.setdefault(m.user_id, m.user)
+    return list(destinatarios.values())
+
+
 def _notify_reviewers(workspace, actor, *, post, event_type, title, body):
     """Notify every workspace member with ``approve_posts`` (except the actor)."""
     reviewers = WorkspaceMembership.objects.filter(workspace=workspace).select_related("user", "custom_role")
@@ -179,17 +194,18 @@ def approve_post(target, user, workspace, comment=""):
     # Only tell the author "approved" when the post actually reached approved —
     # in two-stage mode an internal approval that advances to pending_client is
     # not done yet (the client still has to sign off, which re-enters this fn).
-    if post.author and post.author != user and not advanced_to_client:
-        notify(
-            user=post.author,
-            event_type=EventType.POST_APPROVED,
-            title=f"{workspace.name}: {user.display_name} aprobó una pieza",
-            body=f'{user.display_name} aprobó «{(post.title or post.caption_snippet)[:120]}».',
-            data={
-                "post_id": str(post.id),
-                "workspace_id": str(workspace.id),
-            },
-        )
+    if not advanced_to_client:
+        for destinatario in _destinatarios_del_autor(post, workspace, user):
+            notify(
+                user=destinatario,
+                event_type=EventType.POST_APPROVED,
+                title=f"{workspace.name}: {user.display_name} aprobó una pieza",
+                body=f'{user.display_name} aprobó «{(post.title or post.caption_snippet)[:120]}».',
+                data={
+                    "post_id": str(post.id),
+                    "workspace_id": str(workspace.id),
+                },
+            )
 
     # Cronopios: approved pieces on a placeholder channel that names a person
     # (e.g. the client's blog editor) are emailed to that person to publish.
@@ -229,9 +245,9 @@ def request_changes(target, user, workspace, comment):
             for pp in moved:
                 _record_action(post, pp, user, ApprovalAction.ActionType.CHANGES_REQUESTED, comment)
 
-    if post.author and post.author != user:
+    for destinatario in _destinatarios_del_autor(post, workspace, user):
         notify(
-            user=post.author,
+            user=destinatario,
             event_type=EventType.POST_CHANGES_REQUESTED,
             title=f"{workspace.name}: {user.display_name} pidió cambios",
             body=f'{user.display_name} pidió cambios en «{(post.title or post.caption_snippet)[:120]}»: "{comment[:1000]}"',
@@ -265,9 +281,9 @@ def reject_post(target, user, workspace, comment):
             for pp in moved:
                 _record_action(post, pp, user, ApprovalAction.ActionType.REJECTED, comment)
 
-    if post.author and post.author != user:
+    for destinatario in _destinatarios_del_autor(post, workspace, user):
         notify(
-            user=post.author,
+            user=destinatario,
             event_type=EventType.POST_REJECTED,
             title="Post rejected",
             body=f'{user.display_name} rejected your post: "{comment[:100]}"',
