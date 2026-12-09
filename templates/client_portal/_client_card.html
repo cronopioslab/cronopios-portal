@@ -14,7 +14,7 @@ already-approved posts get "Pausar"; held posts show their state.
             <div class="cr-mock li">
                 <div class="cr-mock-h"><div class="cr-mock-av">{{ workspace.name|first|upper }}</div><div><div class="cr-mock-nombre">{{ workspace.name }}</div><div style="font-size:10px;color:#666;">Publicación de LinkedIn</div></div></div>
                 <p class="cr-mock-txt">{{ post.caption }}</p>
-                {% if post.mock_video %}<video src="{{ post.mock_video }}#t=0.5" controls playsinline preload="metadata" {% if post.mock_poster %}poster="{{ post.mock_poster }}"{% endif %}></video>{% elif post.mock_imagen %}<img src="{{ post.mock_imagen }}" alt="Imagen de la pieza">{% endif %}
+                {% if post.mock_video %}<video src="{{ post.mock_video }}#t=0.5" controls playsinline preload="metadata" {% if post.mock_poster %}poster="{{ post.mock_poster }}"{% endif %}></video>{% elif post.mock_imagen %}{% include "client_portal/_lamina_tira.html" %}{% endif %}
                 <div class="pie"><span>Recomendar</span><span>Comentar</span><span>Compartir</span><span>Enviar</span></div>
             </div>
         {% elif post.mock_tipo == "hist" %}
@@ -33,7 +33,7 @@ already-approved posts get "Pausar"; held posts show their state.
         {% else %}
             <div class="cr-mock">
                 <div class="cr-mock-h"><div class="cr-mock-av">{{ workspace.name|first|upper }}</div><span class="cr-mock-nombre">{{ workspace.name }}</span><span style="margin-left:auto;font-size:14px;color:#555;" aria-hidden="true">···</span></div>
-                {% if post.mock_imagen %}<img src="{{ post.mock_imagen }}" alt="Imagen de la pieza">{% else %}<div style="aspect-ratio:4/5;background:#EEE;"></div>{% endif %}
+                {% if post.mock_imagen %}{% include "client_portal/_lamina_tira.html" %}{% else %}<div style="aspect-ratio:4/5;background:#EEE;"></div>{% endif %}
                 <div class="cr-mock-acc" aria-hidden="true">
                     <svg viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z"/></svg>
                     <svg viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.4L3 21l2.1-5.6A8.4 8.4 0 1 1 21 11.5z"/></svg>
@@ -63,13 +63,6 @@ already-approved posts get "Pausar"; held posts show their state.
             <p class="text-[0.9375rem] leading-relaxed" style="color:var(--cr-text);" :class="open ? '' : 'line-clamp-3'">{{ post.caption|linebreaksbr }}</p>
             {% endif %}
             <p class="text-[0.8125rem]" style="color:var(--cr-dim);">Así se verá en {{ post.red_nombre }}.</p>
-            {% if post.mock_tipo != "hist" and post.media_attachments.all|length > 1 %}
-            <div class="flex gap-2 flex-wrap">
-                {% for pm in post.media_attachments.all %}{% if pm.media_asset.file and pm.media_asset.media_type == 'image' %}
-                <img src="{{ pm.media_asset.file.url }}" alt="Imagen {{ forloop.counter }} de la pieza" loading="lazy" class="rounded-xl border" style="width:72px;height:72px;object-fit:cover;border-color:var(--cr-line);">
-                {% endif %}{% endfor %}
-            </div>
-            {% endif %}
             <div class="flex items-center gap-1.5">
                 <span class="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold flex-shrink-0" style="background: var(--cr-green); color:var(--cr-ok-txt);">{{ post.author.display_name|default:"?"|make_list|first|upper }}</span>
                 <span class="text-[0.75rem]" style="color:var(--cr-dim);">por {{ post.author.display_name|default:"el equipo" }} · {{ workspace.name }}</span>

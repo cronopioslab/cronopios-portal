@@ -1,0 +1,12 @@
+{# Cronopios: imagen de la maqueta. Si la pieza tiene varias láminas, se desliza de lado a lado (scroll-snap) con contador, puntos y flechas. Contexto: post #}
+{% if post.media_attachments.all|length > 1 %}
+<div class="cr-tira-w" x-data="{ i: 0, n: 1, ir(k) { k = Math.max(0, Math.min(this.n - 1, k)); const t = this.$refs.tira; t.scrollTo({ left: k * t.clientWidth, behavior: 'smooth' }); } }" x-init="n = $refs.tira.children.length">
+    <div x-ref="tira" class="cr-tira" @scroll.passive="i = Math.round($el.scrollLeft / Math.max($el.clientWidth, 1))">
+        {% for pm in post.media_attachments.all %}{% if pm.media_asset.file and pm.media_asset.media_type == 'image' %}<img src="{{ pm.media_asset.file.url }}" alt="Lámina {{ forloop.counter }} de la pieza" loading="lazy">{% endif %}{% endfor %}
+    </div>
+    <span class="cr-tira-cuenta" x-show="n > 1" x-text="(i + 1) + '/' + n" aria-live="polite"></span>
+    <button type="button" class="cr-tira-fl izq" x-show="i > 0" x-cloak @click.stop="ir(i - 1)" aria-label="Lámina anterior">‹</button>
+    <button type="button" class="cr-tira-fl der" x-show="i < n - 1" x-cloak @click.stop="ir(i + 1)" aria-label="Lámina siguiente">›</button>
+    <div class="cr-tira-puntos" aria-hidden="true"><template x-for="k in n" :key="k"><span :class="i === k - 1 ? 'on' : ''"></span></template></div>
+</div>
+{% elif post.mock_imagen %}<img src="{{ post.mock_imagen }}" alt="Imagen de la pieza">{% endif %}

@@ -263,3 +263,15 @@ html[data-tema="claro"] .cr-hud.t-verde { background-image:linear-gradient(160de
 .cr-pilltag.on { background:var(--cr-boton-bg); color:var(--cr-boton-txt); border-color:transparent; }
 .cr-nombre-cliente { white-space:nowrap; }
 html[data-tema="claro"] .cr-pieza .bgblur { opacity:.28; }
+
+/* Carrusel dentro de la maqueta: desliza de lado a lado */
+.cr-tira-w { position:relative; }
+.cr-tira { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; -webkit-overflow-scrolling:touch; scrollbar-width:none; overscroll-behavior-x:contain; touch-action:pan-x pan-y; }
+.cr-tira::-webkit-scrollbar { display:none; }
+.cr-mock .cr-tira img { flex:0 0 100%; width:100%; aspect-ratio:4/5; max-height:none; object-fit:cover; scroll-snap-align:center; scroll-snap-stop:always; }
+.cr-tira-cuenta { position:absolute; top:8px; right:8px; background:rgba(0,0,0,.62); color:#fff; font-size:11px; font-weight:600; padding:2px 8px; border-radius:99px; }
+.cr-tira-fl { position:absolute; top:50%; transform:translateY(-50%); width:28px; height:28px; border-radius:50%; border:0; background:rgba(255,255,255,.92); color:#111; font-size:18px; line-height:1; box-shadow:0 1px 4px rgba(0,0,0,.3); cursor:pointer; padding:0; }
+.cr-tira-fl.izq { left:6px; } .cr-tira-fl.der { right:6px; }
+.cr-tira-puntos { position:absolute; bottom:8px; left:0; right:0; display:flex; justify-content:center; gap:5px; pointer-events:none; }
+.cr-tira-puntos span { width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,.6); box-shadow:0 0 2px rgba(0,0,0,.4); }
+.cr-tira-puntos span.on { background:#3897f0; }
