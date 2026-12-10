@@ -4,7 +4,8 @@ The publishing itself is NOT reimplemented: BrightBean already ships complete
 Facebook and Instagram providers (containers, carousels, multi-photo, status
 polling, cleanup). ``PublicadorMeta`` is a thin adapter over them, so the rest of
 the code (and the tests) never touch the Graph API. What is new here is only the
-safety gate around them: the client-approval rule, the per-client switch, the
+safety gate around them: the approval rule (the last approval stands, by the
+client or by the team on the client's behalf), the per-client switch, the
 single "publishing" mark and the no-retry policy, shared with LinkedIn through
 ``apps.client_portal.linkedin``.
 
@@ -13,6 +14,9 @@ one video per story); Facebook text / link / photos. Facebook video and anything
 that does not pass the checks below fall back to the manual flow, with the reason
 shown in the 08:00 email. Native story stickers (poll, questions) cannot be set
 through the API, so a story whose notes ask for one stays manual.
+
+A piece publishes whether it was loaded on the client's validation channel or
+directly on the connected real account of that workspace.
 """
 
 import logging
@@ -56,6 +60,9 @@ MIMES_VIDEO = {"video/mp4": "MP4", "video/quicktime": "MOV"}
 EXT_VIDEO = {"mp4": "video/mp4", "mov": "video/quicktime"}
 # Instructions for native stickers live in the piece's internal notes.
 STICKER = re.compile(r"sticker|encuesta|caja de preguntas|cuenta regresiva|quiz", re.I)
+# "sin stickers" in the notes says the piece has none (the notes may still mention a
+# poll that goes in another, manual story).
+SIN_STICKER = re.compile(r"\bsin\s+stickers?\b", re.I)
 
 
 REDES_SOLO_JPG = ("instagram", "facebook", "linkedin_company", "linkedin_personal")  # not the blog (devto)
@@ -78,6 +85,32 @@ def imagenes_no_jpg(account, assets) -> str:
 
 def es_canal_meta_de_validacion(account) -> bool:
     return account.platform in REDES and account.is_validation_placeholder
+
+
+def red_de(account) -> str:
+    """The network ("instagram" / "facebook") of a validation channel or of a real
+    account ("instagram_login" is Instagram); "" for anything else."""
+    for red, plataformas in CUENTAS_REALES.items():
+        if account.platform in plataformas:
+            return red
+    return ""
+
+
+def es_canal_meta_publicable(account, conexion) -> bool:
+    """The piece is on a channel the automatic publishing serves: the workspace's
+    validation channel for that network, or the real account linked to it."""
+    if conexion is None:
+        return False
+    if es_canal_meta_de_validacion(account) and account.platform == conexion.red:
+        return "@" not in (account.account_handle or "")
+    return conexion.cuenta_real_id is not None and account.id == conexion.cuenta_real_id
+
+
+def lleva_sticker(pp) -> bool:
+    notas = pp.post.internal_notes or ""
+    if (pp.platform_extra or {}).get("publicar_sin_sticker") or SIN_STICKER.search(notas):
+        return False
+    return bool(STICKER.search(notas))
 
 
 def _mime(asset) -> str:
@@ -131,6 +164,9 @@ def formato_instagram(pp, medios) -> str:
         return "reel"
     if not medios:
         return ""
+    # Vertical 9:16 images cannot go to the feed (4:5 at most): they are stories.
+    if all(a.width and a.height and VERTICAL_MIN <= a.width / a.height <= VERTICAL_MAX for a in medios):
+        return "story"
     return "carrusel" if len(medios) > 1 else "imagen"
 
 
@@ -191,7 +227,7 @@ def _motivo_reel_o_historia(pp, formato, medios, texto) -> str:
             return f"el texto tiene más de {IG_MAX_HASHTAGS} hashtags, el máximo de Instagram"
         return _problema_de_video(asset, "reel")
     # story
-    if STICKER.search(pp.post.internal_notes or "") and not (pp.platform_extra or {}).get("publicar_sin_sticker"):
+    if lleva_sticker(pp):
         return (
             "la historia lleva un sticker nativo (encuesta, preguntas...) que no se puede poner por la API; "
             "publícala a mano, o marca publicar_sin_sticker si sale con el recuadro del diseño"
@@ -211,7 +247,7 @@ def _motivo_reel_o_historia(pp, formato, medios, texto) -> str:
 
 def motivo_manual_meta(pp, conexion) -> str:
     """Why this piece cannot be published automatically ("" = it can)."""
-    red = pp.social_account.platform
+    red = red_de(pp.social_account) or pp.social_account.platform
     nombre = NOMBRE_RED.get(red, red)
     if conexion is None or conexion.cuenta_real_id is None:
         return f"la cuenta real de {nombre} todavía no está conectada"

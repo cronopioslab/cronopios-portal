@@ -190,13 +190,24 @@ class PublishesTests(MetaBase):
         fake, _ = self.correr(red="facebook")
         self.assertEqual([c["cuenta"] for c in fake.llamadas], [self.fb_real])
 
-    def test_only_client_approved_pieces(self):
+    def test_a_piece_approved_by_the_team_on_the_clients_behalf_publishes_too(self):
         self.prender()
         pp = self.pieza(por="team", medios=[self.jpg()])
         fake, _ = self.correr()
-        self.assertEqual(fake.llamadas, [])
+        self.assertEqual(len(fake.llamadas), 1)
         pp.refresh_from_db()
-        self.assertEqual(pp.status, "approved")
+        self.assertEqual(pp.status, "published")
+
+    def test_a_piece_sent_back_after_its_approval_does_not_publish(self):
+        from apps.approvals.models import ApprovalAction
+
+        self.prender()
+        pp = self.pieza(medios=[self.jpg()])
+        ApprovalAction.objects.create(
+            post=pp.post, platform_post=pp, user=self.owner, action=ApprovalAction.ActionType.SUBMITTED
+        )
+        fake, _ = self.correr()
+        self.assertEqual(fake.llamadas, [])
 
     def test_time_not_reached_and_stale_pieces(self):
         self.prender()
@@ -217,15 +228,37 @@ class PublishesTests(MetaBase):
         self.assertEqual(pp.status, "approved")
         self.assertFalse(PublicacionMeta.objects.exists())
 
-    def test_validation_channels_stay_blocked_and_real_accounts_belong_to_the_engine(self):
+    def test_an_approved_piece_on_the_linked_real_account_publishes_too(self):
         self.prender()
         self.assertIn("validación", publish_blocker(self.account, media_types=set()))
-        # a piece on the REAL account is the normal engine's business, never ours
         pieza_real = self.pieza(cuenta=self.ig_real, medios=[self.jpg()])
         fake, _ = self.correr()
-        self.assertEqual(fake.llamadas, [])
+        self.assertEqual([c["cuenta"] for c in fake.llamadas], [self.ig_real])
         pieza_real.refresh_from_db()
-        self.assertEqual(pieza_real.status, "approved")
+        self.assertEqual(pieza_real.status, "published")
+
+    def test_a_real_account_not_linked_to_the_workspace_is_not_touched(self):
+        self.prender()
+        otra = SocialAccount.objects.create(
+            workspace=self.workspace,
+            platform="instagram",
+            account_platform_id="17841400000000001",
+            account_name="Otra cuenta real",
+            oauth_access_token="token-de-prueba",
+            connection_status="connected",
+        )
+        pp = self.pieza(cuenta=otra, medios=[self.jpg()])
+        fake, _ = self.correr()
+        self.assertEqual(fake.llamadas, [])
+        pp.refresh_from_db()
+        self.assertEqual(pp.status, "approved")
+
+    def test_a_scheduled_piece_on_the_real_account_is_left_to_the_engine(self):
+        self.prender()
+        pp = self.pieza(cuenta=self.ig_real, medios=[self.jpg()])
+        PlatformPost.objects.filter(id=pp.id).update(status="scheduled", scheduled_at=self.pasado)
+        fake, _ = self.correr()
+        self.assertEqual(fake.llamadas, [])
 
     def test_linkedin_and_blog_channels_are_not_touched(self):
         self.prender()
@@ -415,7 +448,7 @@ class DryRunTests(MetaBase):
         self.pieza("equipo", por="team", medios=[self.jpg()])
         _, salida = self.correr(dry_run=True)
         self.assertIn("MANUAL", salida)
-        self.assertIn("no es del cliente", salida)
+        self.assertIn("publicaría", salida)
 
 
 class MorningNoticeTests(MetaBase):
@@ -442,12 +475,27 @@ class MorningNoticeTests(MetaBase):
         self.assertIn("Se quedó", cuerpo)
         self.assertIn("debió publicarse sola", cuerpo)
 
-    def test_team_approved_piece_is_listed_with_a_note(self):
+    def test_team_approved_piece_publishes_itself_and_is_not_listed(self):
         self.prender()
         self.pieza(
             "Aprobó el equipo", por="team", proponer=timezone.now() - dt.timedelta(minutes=1), medios=[self.jpg()]
         )
-        self.assertIn("no es del cliente", self.aviso())
+        self.assertNotIn("Aprobó el equipo", self.aviso())
+
+    def test_a_sticker_story_on_the_real_account_is_listed_to_publish_by_hand(self):
+        self.prender()
+        pp = self.pieza(
+            "Encuesta de hoy",
+            cuenta=self.ig_real,
+            proponer=timezone.now() - dt.timedelta(minutes=1),
+            medios=[self.jpg("e.jpg", ancho=1080, alto=1920)],
+            extra={"post_type": "story"},
+        )
+        pp.post.internal_notes = "Poner sticker de encuesta"
+        pp.post.save(update_fields=["internal_notes"])
+        cuerpo = self.aviso()
+        self.assertIn("Encuesta de hoy", cuerpo)
+        self.assertIn("sticker", cuerpo)
 
 
 class ConectarMetaTests(MetaBase):
@@ -633,11 +681,11 @@ class ReelsTests(MetaBase):
         for esperado, pp in casos:
             self.assertIn(esperado, motivo_manual_meta(pp, self.con_ig), esperado)
 
-    def test_a_reel_is_never_published_without_the_clients_approval(self):
+    def test_a_reel_approved_by_the_team_on_the_clients_behalf_is_published(self):
         self.prender("instagram")
         self.pieza("Aprobó el equipo", por="team", medios=[self.video()])
         fake, _ = self.correr()
-        self.assertEqual(fake.llamadas, [])
+        self.assertEqual([c["formato"] for c in fake.llamadas], ["reel"])
 
     def test_a_reel_is_published_once_even_if_the_command_runs_twice(self):
         self.prender("instagram")
@@ -853,6 +901,20 @@ class HistoriasVariasLaminasTests(MetaBase):
 
     def test_a_group_of_stories_passes_the_checks(self):
         self.assertEqual(motivo_manual_meta(self.grupo(), self.con_ig), "")
+
+    def test_vertical_images_without_a_type_are_a_story_group_not_a_carousel(self):
+        from apps.client_portal.meta import formato_instagram, medios_de_pieza
+
+        pp = self.pieza("", medios=[self.jpg(f"v{i}.jpg", ancho=1080, alto=1920) for i in range(3)])
+        self.assertEqual(formato_instagram(pp, medios_de_pieza(pp)), "story")
+        cuadradas = self.pieza("", medios=[self.jpg(f"c{i}.jpg") for i in range(3)])
+        self.assertEqual(formato_instagram(cuadradas, medios_de_pieza(cuadradas)), "carrusel")
+
+    def test_notes_saying_sin_stickers_do_not_send_the_group_to_manual(self):
+        pp = self.grupo()
+        pp.post.internal_notes = "6 historias sin stickers. La 7 (manual, encuesta) va aparte."
+        pp.post.save(update_fields=["internal_notes"])
+        self.assertEqual(motivo_manual_meta(pp, self.con_ig), "")
 
     def test_one_lamina_with_a_problem_sends_the_whole_group_to_manual(self):
         pp = self.pieza(

@@ -66,6 +66,18 @@ def aprobada_por_cliente(pp) -> bool:
     ).exists()
 
 
+def aprobacion_vigente(pp) -> bool:
+    """True if the LAST approval-trail entry for this piece is an approval, by
+    anyone: the client, or the team approving on the client's behalf.
+
+    Cronopios rule: an approved piece publishes by itself at its time, whoever
+    approved it. Anything newer than that approval (re-submission, changes
+    requested, hold, an edit that sent it back to review) makes this False.
+    """
+    last = ultima_accion_de_aprobacion(pp)
+    return last is not None and last.action == ApprovalAction.ActionType.APPROVED
+
+
 def momento_publicacion(pp):
     """The piece's publish time: its own, else the post's, else the proposed one
     (the same order the 08:00 email uses)."""

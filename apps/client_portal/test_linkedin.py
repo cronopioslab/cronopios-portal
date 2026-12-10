@@ -165,13 +165,13 @@ class PublishesTests(LinkedInBase):
         self.assertTrue(urls[0].startswith("http") and "uno" in urls[0])
         self.assertTrue("dos" in urls[1])
 
-    def test_only_client_approved_pieces(self):
+    def test_a_piece_approved_by_the_team_on_the_clients_behalf_publishes_too(self):
         self.prender()
         pp = self.pieza(por="team")
         fake, _ = self.correr()
-        self.assertEqual(fake.llamadas, [])
+        self.assertEqual(len(fake.llamadas), 1)
         pp.refresh_from_db()
-        self.assertEqual(pp.status, "approved")
+        self.assertEqual(pp.status, "published")
 
     def test_pieces_still_pending_the_client_are_not_touched(self):
         self.prender()
@@ -363,11 +363,11 @@ class DryRunTests(LinkedInBase):
         self.assertIn("MANUAL", salida)
         self.assertIn("videos", salida)
 
-    def test_dry_run_flags_team_approved_pieces(self):
+    def test_dry_run_lists_team_approved_pieces_as_publishable(self):
         self.prender()
         self.pieza(por="team")
         _, salida = self.correr(dry_run=True)
-        self.assertIn("no es del cliente", salida)
+        self.assertIn("publicaría", salida)
 
 
 class UnsupportedFallsBackToManualTests(LinkedInBase):
@@ -424,12 +424,10 @@ class MorningNoticeTests(LinkedInBase):
         self.assertIn("Se quedó", cuerpo)
         self.assertIn("debió publicarse sola", cuerpo)
 
-    def test_team_approved_piece_is_listed_with_a_note(self):
+    def test_team_approved_piece_publishes_itself_and_is_not_listed(self):
         self.prender()
         self.pieza("Aprobó el equipo", por="team", proponer=timezone.now() - dt.timedelta(minutes=1))
-        cuerpo = self.aviso()
-        self.assertIn("Aprobó el equipo", cuerpo)
-        self.assertIn("no es del cliente", cuerpo)
+        self.assertNotIn("Aprobó el equipo", self.aviso())
 
 
 class ConectarLinkedInTests(LinkedInBase):

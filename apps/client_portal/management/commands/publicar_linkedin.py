@@ -1,10 +1,10 @@
-"""Cronopios: publish client-approved pieces to LinkedIn company pages (Composio).
+"""Cronopios: publish approved pieces to LinkedIn company pages (Composio).
 
     python manage.py publicar_linkedin [--dry-run] [--espacio X] [--incluir-apagados]
 
 Run every 5 minutes by the cronopios-linkedin timer (see deploy/cronopios-update.sh).
 
-Takes LinkedIn pieces that are approved BY THE CLIENT, whose publish time has
+Takes LinkedIn pieces that are approved (by the client or by the team on its behalf), whose publish time has
 come, in workspaces whose ``auto_publicar_linkedin`` switch is ON (it is off by
 default), publishes them as the client's company page and moves them to
 ``published``. Anything it cannot or should not publish stays ``approved`` and
@@ -12,7 +12,7 @@ keeps appearing in the 08:00 manual email (``aviso_publicar``), with a note.
 
 Safety rules, in the order they are applied:
   * nothing is published unless the status is re-checked INSIDE a row lock and
-    the last approval is the client's;
+    the last approval-trail entry is an approval;
   * the piece is moved to ``publishing`` and a unique ``PublicacionLinkedIn``
     row is written and COMMITTED before Composio is called, so a second run (or
     a second worker) cannot pick it up again;
@@ -33,7 +33,7 @@ from apps.client_portal.linkedin import (
     ComposioError,
     ComposioLinkedIn,
     ResultadoInciertoError,
-    aprobada_por_cliente,
+    aprobacion_vigente,
     es_canal_linkedin_de_validacion,
     medios_de_pieza,
     momento_publicacion,
@@ -51,7 +51,7 @@ logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
-    help = "Publica en LinkedIn las piezas aprobadas por el cliente cuya hora ya llegó."
+    help = "Publica en LinkedIn las piezas aprobadas cuya hora ya llegó."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -218,7 +218,7 @@ class Command(BaseCommand):
             return False
         if not vencida(pp):
             return False
-        if not aprobada_por_cliente(pp):
+        if not aprobacion_vigente(pp):
             return False
         return not motivo_manual(pp, conexion)
 
@@ -235,8 +235,8 @@ class Command(BaseCommand):
         tz = ZoneInfo(ws.effective_timezone or "UTC")
         cuando = momento_publicacion(pp).astimezone(tz)
         cabecera = f"{ws.name} · pieza {pp.post_id} · {cuando:%d/%m %H:%M} ({ws.effective_timezone})"
-        if not aprobada_por_cliente(pp):
-            self.stdout.write(f"[dry-run] NO publicaría (la última aprobación no es del cliente): {cabecera}")
+        if not aprobacion_vigente(pp):
+            self.stdout.write(f"[dry-run] NO publicaría (la última acción no es una aprobación): {cabecera}")
             return "omitida"
         motivo = motivo_manual(pp, conexion)
         if motivo:

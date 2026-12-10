@@ -8,7 +8,7 @@ the real post, whether it failed and who approved it. Read through
 
 from django.core.exceptions import ObjectDoesNotExist
 
-from apps.client_portal.linkedin import aprobada_por_cliente, ultima_accion_de_aprobacion
+from apps.client_portal.linkedin import aprobacion_vigente, ultima_accion_de_aprobacion
 
 
 def _iso(value):
@@ -17,7 +17,7 @@ def _iso(value):
 
 def _aprobacion(pp) -> dict:
     ultima = ultima_accion_de_aprobacion(pp)
-    if ultima is None or not aprobada_por_cliente(pp):
+    if ultima is None or not aprobacion_vigente(pp):
         return {"aprobada_por": None, "aprobada_at": None}
     return {
         "aprobada_por": ultima.user.display_name if ultima.user_id else None,

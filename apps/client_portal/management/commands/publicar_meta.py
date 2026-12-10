@@ -5,8 +5,11 @@
 Run every 5 minutes by the cronopios-meta timer (see deploy/cronopios-update.sh).
 Same pattern and same safety rules as ``publicar_linkedin``:
 
-  * only pieces approved BY THE CLIENT (last approval-trail entry), due, in a
-    workspace whose switch for that network is ON (off by default);
+  * only approved pieces (the last approval-trail entry is an approval, by the
+    client or by the team on the client's behalf), due, on the workspace's
+    validation channel or on its linked real account, in a workspace whose switch
+    for that network is ON (off by default); the 2-hour rule and the "pendiente"
+    stop-words still apply, and editing an approved piece asks for approval again;
   * the piece is moved to ``publishing`` and a unique ``PublicacionMeta`` row is
     committed BEFORE Meta is called, under a row lock;
   * a failure ends in ``failed`` with the reason and an email, never retried:
@@ -25,12 +28,12 @@ from django.conf import settings
 from django.core.mail import EmailMessage
 from django.core.management.base import BaseCommand, CommandError
 from django.db import IntegrityError, transaction
-from django.db.models import F
+from django.db.models import Q
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from apps.client_portal.linkedin import (
-    aprobada_por_cliente,
+    aprobacion_vigente,
     medios_de_pieza,
     momento_publicacion,
     sincronizar_post_padre,
@@ -39,15 +42,17 @@ from apps.client_portal.linkedin import (
     vencida,
 )
 from apps.client_portal.meta import (
+    CUENTAS_REALES,
     NOMBRE_RED,
     REDES,
     MetaError,
     ParcialMetaError,
     PublicadorMeta,
     ResultadoInciertoMetaError,
-    es_canal_meta_de_validacion,
+    es_canal_meta_publicable,
     formato_instagram,
     motivo_manual_meta,
+    red_de,
     tope_diario,
 )
 from apps.client_portal.models import AvisoMeta, ConexionMeta, PublicacionMeta
@@ -68,7 +73,7 @@ VENTANA_AVISO = timedelta(days=3)
 
 
 class Command(BaseCommand):
-    help = "Publica en Instagram y Facebook las piezas aprobadas por el cliente cuya hora ya llegó."
+    help = "Publica en Instagram y Facebook las piezas aprobadas cuya hora ya llegó."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -92,21 +97,28 @@ class Command(BaseCommand):
 
         ahora = timezone.now()
         redes = [opts["red"]] if opts["red"] else list(REDES)
+        conexiones = ConexionMeta.objects.filter(red__in=redes)
+        if not (dry and opts["incluir_apagados"]):
+            conexiones = conexiones.filter(auto_publicar=True)
+        # Per connection: its validation channel, or the real account linked to it.
+        canales = Q(pk__in=[])
+        for c in conexiones:
+            canales |= Q(
+                post__workspace_id=c.workspace_id,
+                social_account__platform=c.red,
+                social_account__account_platform_id__startswith=SocialAccount.VALIDATION_PLACEHOLDER_PREFIX,
+            ) & ~Q(social_account__account_handle__contains="@")
+            if c.cuenta_real_id:
+                canales |= Q(post__workspace_id=c.workspace_id, social_account_id=c.cuenta_real_id)
         qs = (
-            PlatformPost.objects.filter(status="approved", social_account__platform__in=redes)
-            .filter(social_account__account_platform_id__startswith=SocialAccount.VALIDATION_PLACEHOLDER_PREFIX)
-            .exclude(social_account__account_handle__contains="@")
+            PlatformPost.objects.filter(status="approved")
+            .filter(canales)
             .annotate(cuando=Coalesce("scheduled_at", "post__scheduled_at", "post__proposed_publish_at"))
             .exclude(cuando__isnull=True)
             .filter(cuando__lte=ahora, cuando__gte=ahora - VENTANA_AVISO - timedelta(days=4))
             .select_related("post", "post__workspace", "social_account")
             .order_by("cuando")
         )
-        # One filter() call: both conditions must hold on the SAME ConexionMeta row.
-        condiciones = {"post__workspace__conexiones_meta__red": F("social_account__platform")}
-        if not (dry and opts["incluir_apagados"]):
-            condiciones["post__workspace__conexiones_meta__auto_publicar"] = True
-        qs = qs.filter(**condiciones)
         if opts["espacio"]:
             qs = self._filtrar_espacio(qs, opts["espacio"])
 
@@ -143,7 +155,7 @@ class Command(BaseCommand):
 
     def _conexion(self, pp):
         return (
-            ConexionMeta.objects.filter(workspace_id=pp.post.workspace_id, red=pp.social_account.platform)
+            ConexionMeta.objects.filter(workspace_id=pp.post.workspace_id, red=red_de(pp.social_account))
             .select_related("cuenta_real")
             .first()
         )
@@ -151,7 +163,7 @@ class Command(BaseCommand):
     def _publicadas_hoy(self, pp) -> int:
         return PublicacionMeta.objects.filter(
             platform_post__post__workspace_id=pp.post.workspace_id,
-            platform_post__social_account__platform=pp.social_account.platform,
+            platform_post__social_account__platform__in=CUENTAS_REALES[red_de(pp.social_account)],
             created_at__gte=timezone.now() - timedelta(hours=24),
         ).count()
 
@@ -161,11 +173,11 @@ class Command(BaseCommand):
             return False
         if conexion is None or not conexion.auto_publicar:
             return False
-        if not es_canal_meta_de_validacion(pp.social_account) or "@" in (pp.social_account.account_handle or ""):
+        if not es_canal_meta_publicable(pp.social_account, conexion):
             return False
         if not vencida(pp, max_horas=_atraso_max()):
             return False
-        if not aprobada_por_cliente(pp):
+        if not aprobacion_vigente(pp):
             return False
         return not motivo_manual_meta(pp, conexion)
 
@@ -208,7 +220,7 @@ class Command(BaseCommand):
                 texto=(pp.effective_caption or "").strip(),
                 urls=[url_publica_medio(a) for a in medios],
                 tipos=[a.media_type for a in medios],
-                formato=formato_instagram(pp, medios) if pp.social_account.platform == "instagram" else "",
+                formato=formato_instagram(pp, medios) if red_de(pp.social_account) == "instagram" else "",
             )
         except ParcialMetaError as exc:
             self._fallar(pp, publicacion, str(exc), incierto=True, items=exc.publicadas)
@@ -246,13 +258,13 @@ class Command(BaseCommand):
             self._correo(
                 pp,
                 "URGENTE: salió publicada pero no se pudo registrar",
-                f"La pieza salió en {NOMBRE_RED[pp.social_account.platform]} ({publicado.url or publicado.post_id}) "
+                f"La pieza salió en {NOMBRE_RED[red_de(pp.social_account)]} ({publicado.url or publicado.post_id}) "
                 "pero no se pudo guardar en el panel.\n"
                 "Revisa la pieza a mano: puede quedar marcada como fallida sin serlo. NO la publiques otra vez.",
             )
             return "fallida"
 
-        red = NOMBRE_RED[pp.social_account.platform]
+        red = NOMBRE_RED[red_de(pp.social_account)]
         self._correo(
             pp,
             f"Publicada en {red}: {self._nombre(pp)}",
@@ -274,13 +286,13 @@ class Command(BaseCommand):
         if pp is None:
             return "omitida"
         ws = pp.post.workspace
-        red = NOMBRE_RED[pp.social_account.platform]
+        red = NOMBRE_RED[red_de(pp.social_account)]
         conexion = self._conexion(pp)
         tz = ZoneInfo(ws.effective_timezone or "UTC")
         cuando = momento_publicacion(pp).astimezone(tz)
         cabecera = f"{ws.name} · {red} · pieza {pp.post_id} · {cuando:%d/%m %H:%M} ({ws.effective_timezone})"
-        if not aprobada_por_cliente(pp):
-            self.stdout.write(f"[dry-run] NO publicaría (la última aprobación no es del cliente): {cabecera}")
+        if not aprobacion_vigente(pp):
+            self.stdout.write(f"[dry-run] NO publicaría (la última acción no es una aprobación): {cabecera}")
             return "omitida"
         motivo = motivo_manual_meta(pp, conexion)
         if motivo:
@@ -291,7 +303,7 @@ class Command(BaseCommand):
         self.stdout.write(f"    con la cuenta: {conexion.cuenta_real.account_name}")
         self.stdout.write(f"    texto: {(pp.effective_caption or '').strip()[:200]}")
         medios = medios_de_pieza(pp)
-        if pp.social_account.platform == "instagram":
+        if red_de(pp.social_account) == "instagram":
             self.stdout.write(f"    formato: {formato_instagram(pp, medios)}")
         for i, asset in enumerate(medios, 1):
             self.stdout.write(f"    {'video' if asset.media_type == 'video' else 'imagen'} {i}: {url_publica_medio(asset)}")
@@ -305,7 +317,7 @@ class Command(BaseCommand):
         time (it is NOT published: a new time is suggested) or needing a hand."""
         for pp in candidatas:
             ultima = ultima_accion_de_aprobacion(pp)
-            if ultima is None or not aprobada_por_cliente(pp) or ahora - ultima.created_at > VENTANA_AVISO:
+            if ultima is None or not aprobacion_vigente(pp) or ahora - ultima.created_at > VENTANA_AVISO:
                 continue
             if hasattr(pp, "publicacion_meta"):
                 continue  # it already had an attempt, with its own e-mail
@@ -333,7 +345,7 @@ class Command(BaseCommand):
         return sugerida
 
     def _avisar(self, pp, tipo, detalle, ahora):
-        red = NOMBRE_RED[pp.social_account.platform]
+        red = NOMBRE_RED[red_de(pp.social_account)]
         ws = pp.post.workspace
         if tipo == AvisoMeta.Tipo.TARDE:
             tz = ZoneInfo(ws.effective_timezone or "UTC")
@@ -342,7 +354,7 @@ class Command(BaseCommand):
             self._correo(
                 pp,
                 f"Aprobada tarde, no se publica sola en {red}: {self._nombre(pp)}",
-                f"El cliente aprobó la pieza pasadas más de {_atraso_max()} horas de su hora propuesta "
+                f"La pieza se aprobó pasadas más de {_atraso_max()} horas de su hora propuesta "
                 f"({propuesta:%d/%m %H:%M}), así que NO se publica sola.\n\n"
                 f"Hora nueva que te propongo: {sugerida:%d/%m %H:%M} ({ws.effective_timezone}).\n"
                 f"Cambia la hora propuesta de la pieza y sale sola a esa hora; "
@@ -353,14 +365,14 @@ class Command(BaseCommand):
             self._correo(
                 pp,
                 f"No se publica sola en {red}, queda a mano: {self._nombre(pp)}",
-                f"El cliente aprobó la pieza de {ws.name}, pero no se puede publicar sola en {red}:\n\n"
+                f"La pieza de {ws.name} está aprobada, pero no se puede publicar sola en {red}:\n\n"
                 f"{detalle}\n\nQueda en el aviso de las 8:00 para publicarla a mano, "
                 f"o corrígela en el panel (si cambias el contenido, el cliente la vuelve a aprobar).\n\n"
                 f"Abrir en el panel: {self._enlace_panel(pp)}\n",
             )
 
     def _formato(self, pp, medios) -> str:
-        if pp.social_account.platform == "instagram":
+        if red_de(pp.social_account) == "instagram":
             return formato_instagram(pp, medios)
         return "foto" if medios else "texto"
 
@@ -388,7 +400,7 @@ class Command(BaseCommand):
                 publicacion.save()
         except Exception:
             logger.exception("Meta: no se pudo marcar como fallida la pieza %s", pp.id)
-        red = NOMBRE_RED.get(pp.social_account.platform, "la red")
+        red = NOMBRE_RED.get(red_de(pp.social_account), "la red")
         aviso = (
             f"OJO: no se sabe si {red} alcanzó a crear la publicación. Revisa la página ANTES de publicar a mano."
             if incierto

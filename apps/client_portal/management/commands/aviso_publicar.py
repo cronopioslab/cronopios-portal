@@ -2,8 +2,9 @@
 
     python manage.py aviso_publicar [--fecha 2026-11-17]
 
-Lists every client-approved piece on a channel that is not connected yet
-(the "validación" placeholders), whose date (scheduled, or proposed) falls on
+Lists every approved piece on a channel that is not connected yet (the
+"validación" placeholders) or on a real account linked for automatic publishing
+that will not publish it by itself (stickers, formats), whose date (scheduled, or proposed) falls on
 today in that client's timezone: the text ready to copy and links to its
 images and videos. Blog channels that forward to someone else are skipped
 (that person already got the piece). Sent to the agency owners. Run daily by
@@ -17,11 +18,12 @@ from zoneinfo import ZoneInfo
 from django.conf import settings
 from django.core.mail import EmailMessage
 from django.core.management.base import BaseCommand
+from django.db.models import Q
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from apps.client_portal.linkedin import aprobada_por_cliente, momento_publicacion, motivo_manual
-from apps.client_portal.meta import REDES, motivo_manual_meta
+from apps.client_portal.linkedin import aprobacion_vigente, momento_publicacion, motivo_manual
+from apps.client_portal.meta import motivo_manual_meta, red_de
 from apps.client_portal.models import ConexionLinkedIn, ConexionMeta
 from apps.composer.models import PlatformPost
 from apps.members.models import OrgMembership
@@ -42,8 +44,8 @@ def nota_linkedin(pp, ahora=None):
     if conexion is None or not conexion.auto_publicar_linkedin:
         return False, ""
     ahora = ahora or timezone.now()
-    if not aprobada_por_cliente(pp):
-        return False, "Nota: no se publica sola en LinkedIn porque la última aprobación no es del cliente."
+    if not aprobacion_vigente(pp):
+        return False, "Nota: no se publica sola en LinkedIn porque la última acción no es una aprobación."
     motivo = motivo_manual(pp, conexion)
     if motivo:
         return False, f"Nota: no se publica sola en LinkedIn porque {motivo}."
@@ -55,16 +57,16 @@ def nota_linkedin(pp, ahora=None):
 
 def nota_meta(pp, ahora=None):
     """Same contract as ``nota_linkedin`` for Instagram / Facebook pieces."""
-    red = pp.social_account.platform
-    if red not in REDES:
+    red = red_de(pp.social_account)
+    if not red:
         return False, ""
     conexion = ConexionMeta.objects.filter(workspace_id=pp.post.workspace_id, red=red).select_related("cuenta_real").first()
     if conexion is None or not conexion.auto_publicar:
         return False, ""
     nombre = "Instagram" if red == "instagram" else "Facebook"
     ahora = ahora or timezone.now()
-    if not aprobada_por_cliente(pp):
-        return False, f"Nota: no se publica sola en {nombre} porque la última aprobación no es del cliente."
+    if not aprobacion_vigente(pp):
+        return False, f"Nota: no se publica sola en {nombre} porque la última acción no es una aprobación."
     motivo = motivo_manual_meta(pp, conexion)
     if motivo:
         return False, f"Nota: no se publica sola en {nombre} porque {motivo}."
@@ -78,7 +80,7 @@ def nota_meta(pp, ahora=None):
 
 def nota_automatica(pp, ahora=None):
     """Dispatch by network; ``(False, "")`` for networks without automation."""
-    if pp.social_account.platform in REDES:
+    if red_de(pp.social_account):
         return nota_meta(pp, ahora)
     return nota_linkedin(pp, ahora)
 
@@ -91,10 +93,12 @@ class Command(BaseCommand):
 
     def handle(self, *args, **opts):
         app_url = getattr(settings, "APP_URL", "").rstrip("/")
+        reales = ConexionMeta.objects.exclude(cuenta_real__isnull=True).values_list("cuenta_real_id", flat=True)
         qs = (
-            PlatformPost.objects.filter(
-                status="approved",
-                social_account__account_platform_id__startswith=SocialAccount.VALIDATION_PLACEHOLDER_PREFIX,
+            PlatformPost.objects.filter(status="approved")
+            .filter(
+                Q(social_account__account_platform_id__startswith=SocialAccount.VALIDATION_PLACEHOLDER_PREFIX)
+                | Q(social_account_id__in=list(reales))
             )
             .select_related("post", "post__workspace", "post__workspace__organization", "social_account")
             .annotate(when=Coalesce("scheduled_at", "post__scheduled_at", "post__proposed_publish_at"))
@@ -111,7 +115,7 @@ class Command(BaseCommand):
                 continue
             omitir, pp.nota_auto = nota_automatica(pp)
             if omitir:
-                continue  # LinkedIn publishes it by itself (publicar_linkedin)
+                continue  # it publishes by itself (publicar_linkedin / publicar_meta)
             by_org[ws.organization].append(pp)
 
         sent = 0
